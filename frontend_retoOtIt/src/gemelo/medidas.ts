@@ -78,8 +78,43 @@ export const CAJA_Y = 0.005
 // altura a la que el desviador pasa la pieza por encima de la pared de la caja
 export const Y_PASO_CAJA = 0.115
 export const PIEZAS_POR_CAJA = 4
+
+// Tarima de embarque y el recorrido del surtidor que le lleva cada contenedor lleno.
+// x, z en metros, igual que la mesa. La tarima va sobre una mesa elevadora de tijera para
+// cargarla sin agacharse: 'alto' es su plataforma con la tarima vacía; al completar la
+// primera capa baja lo de una capa, así siempre se carga a la misma altura.
+export const TARIMA = { x: 1.42, z: 0.94, alto: 0.68 }
 export const CAJAS_POR_TARIMA = 12
+const POR_CAPA = 6
+const ALTO_CAPA = 0.095
+const ALTO_TARIMA_MADERA = 0.065
+
+// Dónde va el contenedor n en la tarima, respecto a la plataforma (y = 0 es su cubierta):
+// 2 filas de 3 por capa, primero la fila del fondo para no estirarse sobre las ya puestas.
+export function lugarEnTarima(n: number) {
+  const k = n % POR_CAPA
+  return {
+    x: -0.17 + (k % 3) * 0.17,
+    y: ALTO_TARIMA_MADERA + Math.floor(n / POR_CAPA) * ALTO_CAPA,
+    z: k < 3 ? 0.09 : -0.09,
+  }
+}
+
+// Altura de la plataforma con n contenedores encima.
+export const alturaPlataforma = (n: number) =>
+  TARIMA.alto - Math.min(1, Math.floor(n / POR_CAPA)) * ALTO_CAPA
+
+export const SURTIDOR = {
+  casa: { x: 1.3, z: -0.12 }, // donde espera, junto a los contenedores vacíos
+  tomarX: 1.17, // junto a la orilla de la mesa, frente a cada contenedor
+  dejarZ: TARIMA.z - 0.38, // frente a la mesa elevadora, a la altura de cada columna
+  velocidad: 0.6, // m/s
+}
 
 // los carriles llegan a guardar 16 piezas: con menos, el almacén se quedaría vacío
 export const TOTAL_PIEZAS = 28
 export const PIEZAS_VISIBLES_ALMACEN = 6
+
+// Los dos números de parte de la línea: el soporte maquinado de aluminio y la carcasa de
+// polímero. 'al' y 'pl' son los nombres de siempre en el código (los da el inductivo).
+export const NUMERO_PARTE = { al: 'AL-4417', pl: 'PA-2208' } as const

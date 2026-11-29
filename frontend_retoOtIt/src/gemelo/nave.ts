@@ -11,6 +11,8 @@ import {
   textura,
   type Materiales,
 } from './materiales'
+import { kltSencillo } from './klt'
+import { TARIMA } from './medidas'
 import type { Senales } from './senales'
 
 const AMARILLO = 0xe0b21a
@@ -69,17 +71,17 @@ function piso(escena: THREE.Scene, tFranjas: THREE.Texture) {
   tapete(4.3, 0.08, raya, 0.05, -1.42, 0.004, escena)
   tapete(0.08, 2.7, raya, 2.2, -0.11, 0.004, escena)
   tapete(0.08, 2.7, raya, -2.1, -0.11, 0.004, escena)
-  // zona de la tarima de producto
+  // zona de la tarima de embarque
   tapete(
-    0.95,
-    0.8,
+    0.78,
+    0.54,
     estandar(0xffffff, { map: tFranjas }),
-    1.32,
-    0.35,
+    TARIMA.x,
+    TARIMA.z,
     0.005,
     escena,
   )
-  tapete(0.75, 0.6, estandar(0x7d8388), 1.32, 0.35, 0.006, escena)
+  tapete(0.64, 0.42, estandar(0x7d8388), TARIMA.x, TARIMA.z, 0.006, escena)
 }
 
 // Lo que esta lejos no proyecta sombra: asi rinde mas.
@@ -391,19 +393,18 @@ export function construirNave(escena: THREE.Scene, m: Materiales) {
   cil(0.022, 0.72, m.azul, 1.3, 1.25, -0.47, 'y', junto, 14)
   cil(0.035, 0.07, m.laton, 1.3, 1.6, -1.2, 'y', junto, 14)
   cil(0.035, 0.07, m.laton, 1.3, 1.6, -0.47, 'y', junto, 14)
-  // tarima de carton plano
+  // contenedores KLT vacíos, apilados sobre su tarima, listos para la línea
   caja(1.1, 0.13, 0.9, m.madera, 1.45, 0.065, -0.72, junto)
-  for (let i = 0; i < 5; i++) {
-    caja(
-      0.5,
-      0.045,
-      0.4,
-      cargas[0],
-      1.2 + (i % 2) * 0.5,
-      0.155 + Math.floor(i / 2) * 0.047,
-      -0.72 + (i % 2 ? 0.05 : -0.05),
-      junto,
-    )
+  for (let k = 0; k < 6; k++) {
+    const tipo = k < 3 ? 'al' : 'pl'
+    const x = 1.07 + (k % 3) * 0.19 + (k < 3 ? 0 : 0.17)
+    const z = -0.72 + (k < 3 ? -0.18 : 0.18)
+    for (let n = 0; n < 4 + (k % 2); n++) {
+      const klt = kltSencillo(tipo, false)
+      // vacíos se meten uno en otro: cada uno sobresale poco
+      klt.position.set(x, 0.13 + n * 0.028, z)
+      junto.add(klt)
+    }
   }
   // extintor
   const rojo = estandar(0xc9241c, { roughness: 0.4 })
@@ -421,13 +422,13 @@ export function construirNave(escena: THREE.Scene, m: Materiales) {
     g.fillStyle = '#0d1820'
     g.font = '700 15px Arial'
     g.textAlign = 'left'
-    g.fillText(`CELDA 01  ${estado}`, 8, 18)
+    g.fillText(`LÍNEA 3  ${estado}`, 8, 18)
     g.fillStyle = '#8fa3b1'
     g.font = '12px Arial'
-    g.fillText('ALUMINIO', 12, 50)
-    g.fillText('PLASTICO', 138, 50)
-    g.fillText('CAJAS', 12, 112)
-    g.fillText('CAJAS', 138, 112)
+    g.fillText('AL-4417', 12, 50)
+    g.fillText('PA-2208', 138, 50)
+    g.fillText('KLT', 12, 112)
+    g.fillText('KLT', 138, 112)
     g.fillStyle = '#e6eef3'
     g.font = '700 34px Arial'
     g.fillText(String(s.piezasAl), 12, 86)

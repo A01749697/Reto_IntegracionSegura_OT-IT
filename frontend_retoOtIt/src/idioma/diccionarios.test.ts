@@ -59,6 +59,11 @@ describe('diccionarios', () => {
       'estado.servidor.cpu.valor',
       'gemelo.lecturas.no',
       'gemelo.lecturas.pasoValor',
+      // números de parte y textos de planta, iguales en los dos idiomas
+      'indicadores.tabla.aluminio',
+      'indicadores.tabla.plastico',
+      'gemelo.traza.verificada',
+      'gemelo.traza.contenedor',
       // iguales en los dos idiomas: nombres de nodo, Reset, Metal, Material, No
       'gemelo.mandos.reset',
       'gemelo.sensores.sensorI',

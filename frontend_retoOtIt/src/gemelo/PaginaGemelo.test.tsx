@@ -227,7 +227,7 @@ describe('PaginaGemelo, vista y secuencia', () => {
     preparar(lecturasDeAhora())
     const pasos = screen.getByRole('list', { name: 'Secuencia del proceso' })
     expect(pasos.textContent).toBe(
-      '1Alimentar2Identificar3Sujetar y marcar4Caer al depósito5Tomar6Clasificar7Empacar',
+      '1Alimentar2Inspeccionar3Fijar y marcar4Transferir5Tomar6Clasificar7Empacar',
     )
   })
 
@@ -296,7 +296,7 @@ describe('PaginaGemelo en inglés', () => {
 
     const pasos = screen.getByRole('list', { name: 'Process sequence' })
     expect(pasos.textContent).toBe(
-      '1Feed2Identify3Clamp and mark4Drop into hopper5Pick6Sort7Pack',
+      '1Feed2Inspect3Clamp and mark4Transfer5Pick6Sort7Pack',
     )
   })
 
@@ -366,7 +366,7 @@ describe('PaginaGemelo, alertas del tablero', () => {
         lectura(NODOS.piezasOtras.plc, NODOS.piezasOtras.nodo, 250),
       )
     preparar(respuesta)
-    expect(await screen.findByText('Piezas de aluminio')).toBeInTheDocument()
+    expect(await screen.findByText('Piezas AL-4417')).toBeInTheDocument()
     expect(screen.getAllByText('52').length).toBeGreaterThan(0)
     expect(screen.getAllByText('250').length).toBeGreaterThan(0)
   })
@@ -378,7 +378,7 @@ describe('PaginaGemelo, pasos reales', () => {
     if (respuesta.ok)
       respuesta.lecturas.push(lectura(NODOS.paso.plc, NODOS.paso.nodo, 6))
     const props = preparar(respuesta)
-    expect(await screen.findByText('6 · Sello de aluminio')).toBeInTheDocument()
+    expect(await screen.findByText('6 · Marcado AL-4417')).toBeInTheDocument()
     await waitFor(() => expect(props.obtenerHistorial).toHaveBeenCalled())
     const [plc, variable, desde, hasta] = props.obtenerHistorial.mock
       .calls[0] as [string, string, Date, Date]

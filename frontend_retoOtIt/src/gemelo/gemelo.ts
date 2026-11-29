@@ -17,6 +17,7 @@ import {
   type Planta,
   prepararDeposito,
   type Tipo,
+  type Traza,
 } from './planta'
 import {
   apagarSalidas,
@@ -46,6 +47,7 @@ import { senalesIniciales, type Senales } from './senales'
 export type Modo = 'vivo' | 'simulacion'
 
 export type Gemelo = {
+  lote: string // prefijo de las series que graba la marcadora (línea y fecha)
   senales: Senales
   planta: Planta
   plc: Plc
@@ -60,7 +62,11 @@ export type Gemelo = {
 }
 
 // Lo que necesita la pantalla en cada refresco.
-export type Instantanea = Senales & { empacando: boolean }
+export type Instantanea = Senales & {
+  empacando: boolean
+  lote: string // prefijo de las series: línea y fecha
+  trazas: Traza[] // las piezas marcadas más recientes
+}
 
 const PASO_FIJO = 1 / 120
 
@@ -69,6 +75,7 @@ export function crearGemelo(
   azar: () => number = Math.random,
 ): Gemelo {
   const gemelo: Gemelo = {
+    lote: loteDeHoy(),
     senales: senalesIniciales(),
     planta: crearPlanta(azar),
     plc: crearPlc(),
@@ -217,5 +224,20 @@ export function avanzarGemelo(gemelo: Gemelo, segundos: number) {
 }
 
 export function tomarInstantanea(gemelo: Gemelo): Instantanea {
-  return { ...gemelo.senales, empacando: estaEmpacando(gemelo.planta) }
+  return {
+    ...gemelo.senales,
+    empacando: estaEmpacando(gemelo.planta),
+    lote: gemelo.lote,
+    trazas: gemelo.planta.trazas.map((t) => ({ ...t })),
+  }
+}
+
+// La serie como va grabada en la pieza: L3-251129-000123.
+export const serieGrabada = (lote: string, serie: number) =>
+  `${lote}-${String(serie).padStart(6, '0')}`
+
+function loteDeHoy() {
+  const hoy = new Date()
+  const dos = (n: number) => String(n).padStart(2, '0')
+  return `L3-${dos(hoy.getFullYear() % 100)}${dos(hoy.getMonth() + 1)}${dos(hoy.getDate())}`
 }

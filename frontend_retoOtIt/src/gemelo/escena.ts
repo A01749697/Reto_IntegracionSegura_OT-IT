@@ -3,14 +3,18 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { construirCelda } from './celda'
+import { KLT } from './klt'
 import { crearEtiquetas, type Rect } from './etiquetas'
 import { avanzarGemelo, type Gemelo } from './gemelo'
 import { crearMateriales, prender } from './materiales'
 import {
   ALTURA_MESA,
+  alturaPlataforma,
   BANDA,
   CAJA_Y,
   CAJAS,
+  lugarEnTarima,
+  TARIMA,
   PARADAS_CARRO,
   PIEZAS_VISIBLES_ALMACEN,
   X_ALMACEN,
@@ -20,7 +24,7 @@ import {
 import { construirNave } from './nave'
 import type { SenalDigital } from './senales'
 import { construirTablero } from './tablero'
-import { crearTrabajadores } from './trabajadores'
+import { crearTrabajadores, type Agarre } from './trabajadores'
 import { VISTAS, type Vista } from './vistas'
 
 type Opciones = {
@@ -137,10 +141,6 @@ export function crearEscena({
 
   const m = crearMateriales()
   // en vivo, la pieza cuyo material todavía no se sabe
-  const sinIdentificar = new THREE.MeshStandardMaterial({
-    color: 0x8a9199,
-    roughness: 0.7,
-  })
   const nave = construirNave(escena, m)
   const trabajadores = crearTrabajadores(escena)
   let reloj = 0
@@ -150,6 +150,82 @@ export function crearEscena({
   const celda = construirCelda(escena, mesa, m)
   const tablero = construirTablero(mesa, m, celda.pistones)
   const etiquetas = crearEtiquetas(capaEtiquetas, planta)
+
+  let lecturasVistas = planta.lecturas
+  let destello = 0
+
+  // Dónde va un contenedor (coordenadas de la mesa; y es su fondo): en la mesa de empaque,
+  // en manos del surtidor, o bajando a su lugar en la tarima.
+  type Lugar = { x: number; y: number; z: number; giro: number }
+  const suave = (v: number) => {
+    const k = Math.min(1, Math.max(0, v))
+    return k * k * (3 - 2 * k)
+  }
+  const mezcla = (a: Lugar, b: Lugar, k: number): Lugar => ({
+    x: a.x + (b.x - a.x) * k,
+    y: a.y + (b.y - a.y) * k,
+    z: a.z + (b.z - a.z) * k,
+    giro: a.giro + (b.giro - a.giro) * k,
+  })
+  // el lugar n de la tarima (con la plataforma a la altura que tendrá al ponerlo)
+  function enTarima(n: number): Lugar {
+    const lugar = lugarEnTarima(n)
+    return {
+      x: TARIMA.x + lugar.x,
+      y: alturaPlataforma(n) + lugar.y - ALTURA_MESA,
+      z: TARIMA.z + lugar.z,
+      giro: 0,
+    }
+  }
+  function posicionCaja(i: number): Lugar {
+    const enMesa: Lugar = { x: CAJAS[i].x, y: CAJA_Y, z: CAJAS[i].z, giro: 0 }
+    const caja = planta.cajas[i]
+    const e = planta.empacador
+    if (caja.estado !== 'cargada' || e.caja !== i) return enMesa
+    // a la altura de la cintura, con las manos a los lados
+    const adelante = 0.3
+    const enManos: Lugar = {
+      x: e.x + Math.sin(e.giro) * adelante,
+      y: 0.92 - ALTURA_MESA,
+      z: e.z + Math.cos(e.giro) * adelante,
+      giro: e.giro + Math.PI / 2,
+    }
+    if (e.estado === 'toma')
+      return mezcla(enMesa, enManos, suave((e.t - 0.55) / 0.4))
+    if (e.estado === 'deja')
+      return mezcla(enManos, enTarima(planta.tarima.length), suave(e.t / 0.7))
+    return enManos
+  }
+
+  // Las manos del surtidor: van al contenedor al tomarlo, lo llevan y lo sueltan en la tarima.
+  function agarreDelSurtidor(): Agarre | null {
+    const e = planta.empacador
+    let peso = 0
+    let lugar: Lugar | null = null
+    if (e.estado === 'toma') {
+      peso = suave(e.t / 0.5)
+      lugar = posicionCaja(e.caja)
+    } else if (e.estado === 'lleva') {
+      peso = 1
+      lugar = posicionCaja(e.caja)
+    } else if (e.estado === 'deja') {
+      peso = 1 - suave((e.t - 0.72) / 0.26)
+      // ya entregado, el contenedor se queda en la tarima (el último que se puso)
+      lugar =
+        planta.cajas[e.caja].estado === 'cargada'
+          ? posicionCaja(e.caja)
+          : enTarima(planta.tarima.length - 1)
+    }
+    if (!lugar || peso <= 0) return null
+    return {
+      x: lugar.x,
+      y: lugar.y + ALTURA_MESA + KLT.alto / 2,
+      z: lugar.z,
+      peso,
+    }
+  }
+
+  let plataforma = alturaPlataforma(planta.tarima.length)
 
   // Pone cada pieza de la escena donde dice el gemelo.
   function pintar() {
@@ -173,54 +249,66 @@ export function crearEscena({
     )
 
     planta.cajas.forEach((caja, i) => {
-      const { grupo, solapas } = celda.cajas[i]
-      grupo.position.set(CAJAS[i].x + caja.avance, CAJA_Y, CAJAS[i].z)
+      const { grupo, tapa } = celda.cajas[i]
+      const lugar = posicionCaja(i)
+      grupo.position.set(lugar.x, lugar.y, lugar.z)
+      grupo.rotation.y = lugar.giro
       grupo.scale.setScalar(Math.max(0.001, caja.escala))
-      for (const { pivote, lado } of solapas) {
-        pivote.rotation.z =
-          -lado * (Math.PI / 2) * (1 - caja.cierre) * 1.02 + lado * 0.02
-      }
+      tapa.visible = caja.cierre > 0
+      tapa.position.y = KLT.alto + 0.004 + (1 - caja.cierre) * 0.06
     })
-    celda.tarima.lugares.forEach(({ bulto, cinta }, i) => {
+    celda.tarima.subir(plataforma)
+    celda.tarima.lugares.forEach((porTipo, i) => {
       const tipo = planta.tarima[i]
-      bulto.visible = tipo !== undefined
-      if (tipo) cinta.material = celda.tarima.cintas[tipo]
+      porTipo.al.visible = tipo === 'al'
+      porTipo.pl.visible = tipo === 'pl'
     })
 
     planta.piezas.forEach((pieza, i) => {
-      const { malla, marca, marcaPl } = celda.piezas[i]
-      malla.material = !pieza.conocida
-        ? sinIdentificar
-        : pieza.tipo === 'al'
-          ? m.pieza
-          : m.plastico
-      // cada material lleva su propio sello
+      const { grupo, al, pl, bruto, marca, marcaPl } = celda.piezas[i]
+      const variante = !pieza.conocida ? 'bruto' : pieza.tipo
+      al.visible = variante === 'al'
+      pl.visible = variante === 'pl'
+      bruto.visible = variante === 'bruto'
+      // la marca la decide el programa de marcado (oscura por micropercusión, clara en polímero)
       marca.visible = pieza.marcada && pieza.sello !== 'pl'
       marcaPl.visible = pieza.marcada && pieza.sello === 'pl'
-      malla.visible = true
-      malla.scale.setScalar(1)
-      malla.rotation.set(0, 0, 0)
+      grupo.visible = true
+      grupo.scale.setScalar(1)
+      grupo.rotation.set(0, 0, 0)
       if (pieza.estado === 'almacen') {
-        malla.visible = pieza.fila < PIEZAS_VISIBLES_ALMACEN
-        malla.position.set(
+        grupo.visible = pieza.fila < PIEZAS_VISIBLES_ALMACEN
+        grupo.position.set(
           X_ALMACEN,
           Y_PIEZA + (pieza.fila + planta.caida) * 0.05,
           Z_LINEA,
         )
       } else if (pieza.estado === 'caja') {
-        const caja = planta.cajas[pieza.caja]
+        // dentro de su contenedor, donde quiera que esté (en la mesa o cargado)
+        const lugar = posicionCaja(pieza.caja)
+        const escala = planta.cajas[pieza.caja].escala
         const [dx, dy, dz] = pieza.destino
-        malla.scale.setScalar(Math.max(0.001, caja.escala))
-        malla.position.set(
-          CAJAS[pieza.caja].x + caja.avance + dx * caja.escala,
-          CAJA_Y + dy * caja.escala,
-          CAJAS[pieza.caja].z + dz * caja.escala,
+        const cos = Math.cos(lugar.giro)
+        const sen = Math.sin(lugar.giro)
+        grupo.scale.setScalar(Math.max(0.001, escala))
+        grupo.position.set(
+          lugar.x + (dx * cos + dz * sen) * escala,
+          lugar.y + dy * escala,
+          lugar.z + (-dx * sen + dz * cos) * escala,
         )
+        grupo.rotation.y = lugar.giro
       } else {
-        malla.position.set(pieza.x, pieza.y, pieza.z)
-        malla.rotation.x = pieza.giro
+        grupo.position.set(pieza.x, pieza.y, pieza.z)
+        grupo.rotation.x = pieza.giro
       }
     })
+
+    // el lector DMC se prende un momento con cada marca que verifica
+    if (planta.lecturas !== lecturasVistas) {
+      lecturasVistas = planta.lecturas
+      destello = 0.45
+    }
+    celda.lector.emissiveIntensity = destello > 0 ? 3 : 0
 
     for (const [clave, foco] of Object.entries(celda.focos))
       prender(foco, senales[clave as keyof typeof celda.focos])
@@ -302,7 +390,8 @@ export function crearEscena({
   let sinRefrescar = 0
   let cuadroPendiente = 0
   function cuadro(ahora: number) {
-    const segundos = Math.min((ahora - anterior) / 1000, 0.1)
+    // el primer cuadro puede traer una marca de tiempo anterior a la de arranque
+    const segundos = Math.min(Math.max(0, (ahora - anterior) / 1000), 0.1)
     anterior = ahora
     ajustarTamano()
     avanzarGemelo(gemelo, segundos)
@@ -314,11 +403,16 @@ export function crearEscena({
       (BANDA.velocidad * segundos * banda.costillas.repeat.x) / banda.largo
     const giro = { al: 0.55, pl: -0.55 }[gemelo.planta.desvio ?? 'al'] ?? 0
     banda.desviador.rotation.y += (giro - banda.desviador.rotation.y) * 0.12
+    destello = Math.max(0, destello - segundos)
+    // la mesa elevadora baja (o sube, con tarima nueva) despacio
+    plataforma +=
+      (alturaPlataforma(planta.tarima.length) - plataforma) *
+      Math.min(1, segundos * 2.5)
     trabajadores.animar(
       reloj,
-      gemelo.planta.cajas.some(
-        (c) => c.estado === 'saliendo' || c.estado === 'retiro',
-      ),
+      planta.empacador,
+      agarreDelSurtidor(),
+      senales.torreta === 3 || senales.torreta === 4,
     )
 
     if (vuelo) {

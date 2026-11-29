@@ -11,6 +11,7 @@ import {
   CAJAS_POR_TARIMA,
   CARRERA,
   CARRILES,
+  lugarEnTarima,
   GUIA_X0,
   GUIA_X1,
   PARADAS_CARRO,
@@ -19,6 +20,8 @@ import {
   PIEZAS_POR_CARRIL,
   SOLTAR_CADA,
   RAMPA,
+  SURTIDOR,
+  TARIMA,
   TOTAL_PIEZAS,
   VELOCIDAD_MAXIMA_GUIA,
   X_ALMACEN,
@@ -54,18 +57,44 @@ export type Pieza = {
   caja: number
   destino: P3 // lugar dentro de su caja
   marcada: boolean
-  sello: Tipo | null // qué sello le puso el marcador (uno distinto por material)
+  sello: Tipo | null // qué programa de marcado le tocó (uno por número de parte)
   conocida: boolean // en vivo: ya se sabe su material (si no, se ve gris)
+  serie: number | null // número de serie que le grabó la marcadora
 }
 
+// Lo que se sabe de cada pieza marcada, para la trazabilidad: su serie, qué es, qué programa
+// la marcó, a qué canaleta fue y en qué contenedor quedó.
+export type Traza = {
+  serie: number
+  tipo: Tipo
+  conocida: boolean
+  sello: Tipo
+  carril: number | null // 1 a 4
+  contenedor: number | null // consecutivo del contenedor de su número de parte
+}
+
+// Contenedor KLT en la mesa de empaque: se llena con 4 piezas, se le pone la tapa y espera
+// a que el surtidor se lo lleve; en su lugar aparece uno vacío.
 export type Caja = {
   tipo: Tipo
   piezas: number
-  estado: 'llenando' | 'cerrando' | 'saliendo' | 'retiro' | 'entra'
+  estado: 'llenando' | 'cerrando' | 'lista' | 'cargada' | 'entra'
   t: number
-  avance: number // cuanto ha salido por los rodillos
   escala: number
-  cierre: number // 0 = solapas abiertas, 1 = cerradas
+  cierre: number // 0 = sin tapa, 1 = tapado
+}
+
+// El surtidor: espera viendo la línea; cuando hay un contenedor tapado va por él, lo lleva a
+// la tarima, lo acomoda y regresa. Siempre por los mismos puntos, para no atravesar nada.
+export type Empacador = {
+  estado: 'espera' | 'va' | 'toma' | 'lleva' | 'deja' | 'regresa'
+  t: number
+  caja: number // el contenedor que está atendiendo
+  x: number
+  z: number
+  giro: number // hacia dónde ve (0 = +z)
+  anda: boolean
+  pasos: number // distancia caminada, para mover las piernas
 }
 
 // Un carril de la rampa: las piezas se forman una tras otra contra la compuerta de abajo.
@@ -91,8 +120,15 @@ export type Planta = {
   enVivo: boolean
   ultimaSacada: Pieza | null // la pieza que está en proceso en los pistones
   desvio: Tipo | null // a qué caja mandó el desviador la última pieza
+  empacador: Empacador
+  consecutivo: number // última serie grabada
+  trazas: Traza[] // las piezas marcadas más recientes, la más nueva primero
+  contenedores: [number, number] // contenedores KLT completados de cada número de parte
+  lecturas: number // veces que el lector verificó una marca (para el foco del lector)
   azar: () => number
 }
+
+export const TRAZAS_GUARDADAS = 8
 
 const ORDEN_INICIAL: Tipo[] = [
   'al',
@@ -121,7 +157,6 @@ function cajaVacia(tipo: Tipo): Caja {
     piezas: 0,
     estado: 'llenando',
     t: 0,
-    avance: 0,
     escala: 1,
     cierre: 0,
   }
@@ -147,6 +182,7 @@ export function crearPlanta(azar: () => number = Math.random): Planta {
       marcada: false,
       sello: null,
       conocida: true,
+      serie: null,
     })
   }
   return {
@@ -160,6 +196,20 @@ export function crearPlanta(azar: () => number = Math.random): Planta {
       t: 0,
     })),
     desvio: null,
+    empacador: {
+      estado: 'espera',
+      t: 0,
+      caja: 0,
+      x: SURTIDOR.casa.x,
+      z: SURTIDOR.casa.z,
+      giro: -Math.PI / 2,
+      anda: false,
+      pasos: 0,
+    },
+    consecutivo: 0,
+    trazas: [],
+    contenedores: [0, 0],
+    lecturas: 0,
     cajas: [cajaVacia('al'), cajaVacia('pl')],
     tarima: [],
     caida: 0,
@@ -175,6 +225,7 @@ const enAlmacen = (planta: Planta) =>
 
 // la pieza vuelve al final de la fila del almacen, con un material al azar
 function reciclar(planta: Planta, pieza: Pieza) {
+  pieza.serie = null
   pieza.estado = 'almacen'
   pieza.fila = Math.max(0, enAlmacen(planta).length - 1)
   pieza.giro = 0
@@ -244,6 +295,7 @@ export function identificarEnLinea(planta: Planta, tipo: Tipo): boolean {
   if (!pieza || pieza.conocida || pieza.estado === 'almacen') return false
   pieza.tipo = tipo
   pieza.conocida = true
+  anotar(planta, pieza, { tipo, conocida: true })
   return true
 }
 
@@ -292,6 +344,7 @@ function moverPinza(planta: Planta) {
         pieza.estado = 'carril'
         pieza.carril = cercano
         pieza.lugar = planta.carriles[cercano].piezas++
+        anotar(planta, pieza, { carril: cercano + 1 })
         pieza.x = CARRILES[cercano]
         pieza.v = 0.12
       }
@@ -381,15 +434,39 @@ function moverEnBanda(planta: Planta, dt: number) {
     p.vy = 0
     p.destino = [lugar % 2 ? 0.04 : -0.04, 0.029, lugar < 2 ? -0.04 : 0.04]
     planta.desvio = p.tipo
+    anotar(planta, p, { contenedor: planta.contenedores[indice] + 1 })
   }
 }
 
-// cajas: llenar, cerrar las solapas, salir por los rodillos y pasar a la tarima
-function moverCajas(planta: Planta, s: Senales, dt: number) {
-  planta.cajas.forEach((caja, indice) => {
+// Trazabilidad: la marcadora le graba a la pieza el siguiente número de serie.
+function grabarSerie(planta: Planta, p: Pieza) {
+  p.serie = ++planta.consecutivo
+  planta.lecturas++
+  planta.trazas.unshift({
+    serie: p.serie,
+    tipo: p.tipo,
+    conocida: p.conocida,
+    sello: p.sello ?? p.tipo,
+    carril: null,
+    contenedor: null,
+  })
+  planta.trazas.length = Math.min(planta.trazas.length, TRAZAS_GUARDADAS)
+}
+
+// Lo que va pasando con una pieza ya marcada (su canaleta, su contenedor, su material).
+function anotar(planta: Planta, p: Pieza, cambios: Partial<Traza>) {
+  if (p.serie === null) return
+  const traza = planta.trazas.find((t) => t.serie === p.serie)
+  if (traza) Object.assign(traza, cambios)
+}
+
+// Contenedores: se llenan, se tapan y esperan al surtidor. El que se lleva lo mueve él.
+function moverCajas(planta: Planta, dt: number) {
+  for (const caja of planta.cajas) {
     caja.t += dt
-    const suyas = planta.piezas.filter((p) => p.caja === indice)
     if (caja.estado === 'llenando') {
+      const indice = planta.cajas.indexOf(caja)
+      const suyas = planta.piezas.filter((p) => p.caja === indice)
       if (
         caja.piezas >= PIEZAS_POR_CAJA &&
         suyas.every((p) => p.estado === 'caja')
@@ -400,38 +477,103 @@ function moverCajas(planta: Planta, s: Senales, dt: number) {
     } else if (caja.estado === 'cerrando') {
       caja.cierre = Math.min(1, caja.t / 0.6)
       if (caja.t > 0.75) {
-        caja.estado = 'saliendo'
+        caja.estado = 'lista'
         caja.t = 0
       }
-    } else if (caja.estado === 'saliendo') {
-      // el empacador la jala a la orilla de la mesa y se la lleva a la tarima
-      caja.avance = Math.min(0.05, caja.avance + 0.1 * dt)
-      if (caja.avance >= 0.05 && caja.t > 0.8) {
-        caja.estado = 'retiro'
-        caja.t = 0
-      }
-    } else if (caja.estado === 'retiro') {
-      caja.escala = Math.max(0, 1 - caja.t / 0.25)
-      if (caja.t > 0.3) {
-        // el montacargas se lleva la tarima cuando se llena
-        if (planta.tarima.length >= CAJAS_POR_TARIMA) planta.tarima = []
-        planta.tarima.push(caja.tipo)
-        if (caja.tipo === 'al') s.cajasAl++
-        else s.cajasPl++
-        suyas.forEach((p) => reciclar(planta, p))
-        Object.assign(caja, cajaVacia(caja.tipo), {
-          estado: 'entra',
-          escala: 0,
-        })
-      }
-    } else {
-      caja.escala = Math.min(1, caja.t / 0.25)
-      if (caja.t > 0.3) {
+    } else if (caja.estado === 'entra') {
+      caja.escala = Math.min(1, caja.t / 0.3)
+      if (caja.t > 0.35) {
         caja.escala = 1
         caja.estado = 'llenando'
       }
     }
-  })
+  }
+}
+
+const vuelta = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+
+function girar(e: Empacador, hacia: number, dt: number) {
+  const diferencia = vuelta(hacia - e.giro)
+  e.giro += Math.sign(diferencia) * Math.min(Math.abs(diferencia), dt * 5)
+}
+
+// Camina en línea recta hacia el punto; dice si ya llegó.
+function caminar(e: Empacador, x: number, z: number, dt: number) {
+  const dx = x - e.x
+  const dz = z - e.z
+  const distancia = Math.hypot(dx, dz)
+  if (distancia < 0.004) {
+    e.x = x
+    e.z = z
+    e.anda = false
+    return true
+  }
+  const paso = Math.min(distancia, SURTIDOR.velocidad * dt)
+  e.x += (dx / distancia) * paso
+  e.z += (dz / distancia) * paso
+  e.pasos += paso
+  e.anda = true
+  girar(e, Math.atan2(dx, dz), dt)
+  return false
+}
+
+// El contenedor que el surtidor dejó en la tarima: cuenta, y en la mesa aparece uno vacío.
+function entregar(planta: Planta, s: Senales, indice: number) {
+  const caja = planta.cajas[indice]
+  planta.tarima.push(caja.tipo)
+  planta.contenedores[indice]++
+  if (caja.tipo === 'al') s.cajasAl++
+  else s.cajasPl++
+  for (const p of planta.piezas) if (p.caja === indice) reciclar(planta, p)
+  Object.assign(caja, cajaVacia(caja.tipo), { estado: 'entra', escala: 0 })
+}
+
+function moverEmpacador(planta: Planta, s: Senales, dt: number) {
+  const e = planta.empacador
+  const ir = (estado: Empacador['estado']) => {
+    e.estado = estado
+    e.t = 0
+  }
+  e.t += dt
+  const caja = planta.cajas[e.caja]
+  switch (e.estado) {
+    case 'espera': {
+      e.anda = false
+      girar(e, -Math.PI / 2, dt)
+      const lista = planta.cajas.findIndex((c) => c.estado === 'lista')
+      if (lista >= 0) {
+        e.caja = lista
+        ir('va')
+      }
+      break
+    }
+    case 'va':
+      if (caminar(e, SURTIDOR.tomarX, CAJAS[e.caja].z, dt)) ir('toma')
+      break
+    case 'toma': // se agacha, toma el contenedor y lo levanta
+      girar(e, -Math.PI / 2, dt)
+      if (e.t > 0.55 && caja.estado === 'lista') caja.estado = 'cargada'
+      if (e.t > 1) {
+        // si la tarima ya se llenó, el montacargas la cambió por una vacía
+        if (planta.tarima.length >= CAJAS_POR_TARIMA) planta.tarima = []
+        ir('lleva')
+      }
+      break
+    case 'lleva': {
+      // frente a la columna donde va este contenedor
+      const lugar = lugarEnTarima(planta.tarima.length)
+      if (caminar(e, TARIMA.x + lugar.x, SURTIDOR.dejarZ, dt)) ir('deja')
+      break
+    }
+    case 'deja': // lo acomoda en la tarima
+      girar(e, 0, dt)
+      if (e.t > 0.7 && caja.estado === 'cargada') entregar(planta, s, e.caja)
+      if (e.t > 1) ir('regresa')
+      break
+    case 'regresa':
+      if (caminar(e, SURTIDOR.casa.x, SURTIDOR.casa.z, dt)) ir('espera')
+      break
+  }
 }
 
 // Una pieza suelta en la linea: en la parte plana solo se mueve si la empuja el alimentador;
@@ -514,6 +656,7 @@ export function avanzarPlanta(planta: Planta, s: Senales, dt: number) {
       ) {
         p.marcada = true
         p.sello = s.material || p.tipo
+        grabarSerie(planta, p)
       }
       // LS-4 y SI-3 son de la garra: miran el deposito
       if (p.x >= X_TOMA - 0.004 && p.y <= Y_PIEZA_TOMA + 0.002) {
@@ -533,8 +676,7 @@ export function avanzarPlanta(planta: Planta, s: Senales, dt: number) {
       }
     } else if (p.estado === 'cae') {
       // el desviador la pasa por encima de la pared y la deja en su lugar dentro de la caja
-      const caja = planta.cajas[p.caja]
-      const ox = CAJAS[p.caja].x + caja.avance + p.destino[0]
+      const ox = CAJAS[p.caja].x + p.destino[0]
       const oy = CAJA_Y + p.destino[1]
       const oz = CAJAS[p.caja].z + p.destino[2]
       const encima = Math.hypot(p.x - ox, p.z - oz) < 0.004
@@ -551,7 +693,8 @@ export function avanzarPlanta(planta: Planta, s: Senales, dt: number) {
 
   moverCarriles(planta, dt)
   moverEnBanda(planta, dt)
-  moverCajas(planta, s, dt)
+  moverCajas(planta, dt)
+  moverEmpacador(planta, s, dt)
 
   // lo que ven los sensores
   s.sc1 = sc1
