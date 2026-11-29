@@ -10,7 +10,7 @@ import {
   recibirPasosReales,
   type Gemelo,
 } from './gemelo'
-import { X_TOMA } from './medidas'
+import { lugarEnTarima, SURTIDOR, TARIMA, X_TOMA } from './medidas'
 import { ESTADOS_TORRETA } from './nodos'
 
 // Avanza en cuadros de 50 ms, como lo haría la pantalla.
@@ -389,5 +389,59 @@ describe('torreta de tres luces', () => {
         gemelo.senales.torreAmarilla ||
         gemelo.senales.torreRoja,
     ).toBe(false)
+  })
+})
+
+describe('empaque y embarque', () => {
+  it('el surtidor lleva cada contenedor tapado a la tarima, sin meterse a la mesa ni a la tarima', () => {
+    // el azar alterna para que haya de los dos números de parte
+    let turno = 0
+    const gemelo = crearGemelo('simulacion', () => (turno++ % 2 ? 0.9 : 0.1))
+    ponerVelocidad(gemelo, 3)
+    const estados = new Set<string>()
+    for (let t = 0; t < 120; t += 0.05) {
+      avanzarGemelo(gemelo, 0.05)
+      const e = gemelo.planta.empacador
+      estados.add(e.estado)
+      // la mesa termina en x = 1.01 y la tarima empieza en z = 0.74
+      expect(e.x).toBeGreaterThanOrEqual(SURTIDOR.tomarX - 1e-6)
+      expect(e.z).toBeLessThanOrEqual(TARIMA.z - 0.2)
+      // deja cada contenedor parado frente a la columna de su lugar
+      const caja = gemelo.planta.cajas[e.caja]
+      if (e.estado === 'deja' && caja.estado === 'cargada') {
+        const lugar = lugarEnTarima(gemelo.planta.tarima.length)
+        expect(e.x).toBeCloseTo(TARIMA.x + lugar.x, 2)
+      }
+    }
+    expect([...estados]).toEqual(
+      expect.arrayContaining([
+        'espera',
+        'va',
+        'toma',
+        'lleva',
+        'deja',
+        'regresa',
+      ]),
+    )
+    const { cajasAl, cajasPl } = gemelo.senales
+    expect(cajasAl + cajasPl).toBeGreaterThanOrEqual(1)
+    // el montacargas cambia la tarima cada 12 contenedores
+    expect(gemelo.planta.tarima.length % 12).toBe((cajasAl + cajasPl) % 12)
+  })
+
+  it('cada pieza marcada lleva su serie, y se anota a qué canaleta y contenedor fue', () => {
+    const gemelo = crearGemelo('simulacion')
+    ponerVelocidad(gemelo, 3)
+    correr(gemelo, 90)
+    const { trazas, consecutivo } = gemelo.planta
+    expect(consecutivo).toBeGreaterThan(3)
+    expect(trazas[0].serie).toBe(consecutivo)
+    // las series van en orden, la más nueva primero
+    expect(trazas.map((t) => t.serie)).toEqual(
+      [...trazas.map((t) => t.serie)].sort((a, b) => b - a),
+    )
+    const viejas = trazas.slice(-3)
+    expect(viejas.every((t) => t.carril !== null)).toBe(true)
+    expect(viejas.some((t) => t.contenedor !== null)).toBe(true)
   })
 })

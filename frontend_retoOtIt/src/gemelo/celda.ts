@@ -1,12 +1,12 @@
 // La máquina: bancada, guía, depósito, cilindros, almacén, sensores, pórtico, rampa, empaque y piezas.
 // Recorrido de una pieza: alimentador, guía inclinada (baja sola), identificación, tope del marcado,
 // caída al depósito, garra del pórtico, carril y caja.
+import { kltCompleto, kltSencillo } from './klt'
+import { crearPiezas } from './pieza3d'
 import { construirBanda } from './banda'
 import * as THREE from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
   alta,
-  basico,
   caja,
   cajaR,
   cil,
@@ -14,7 +14,6 @@ import {
   led,
   letrero,
   manguera,
-  textura,
   type Led,
   type Materiales,
 } from './materiales'
@@ -24,10 +23,11 @@ import {
   CARRERA,
   GUIA_X0,
   GUIA_X1,
+  lugarEnTarima,
   PARADAS_CARRO,
   PENDIENTE_GUIA,
   RAMPA,
-  TOTAL_PIEZAS,
+  TARIMA,
   X_ALMACEN,
   X_IDENTIFICACION,
   X_MARCADO,
@@ -122,9 +122,9 @@ function bancada(E: Grupo, m: Materiales) {
     g.fillStyle = '#15181b'
     g.font = '700 26px Arial'
     g.textAlign = 'center'
-    g.fillText('CELDA 01', 128, 28)
-    g.font = '600 17px Arial'
-    g.fillText('CLASIFICADO Y EMPAQUE', 128, 52)
+    g.fillText('LÍNEA 3', 128, 28)
+    g.font = '600 16px Arial'
+    g.fillText('MARCADO Y TRAZABILIDAD', 128, 52)
   })
   rotulo.position.set(0, -0.14, 0.4515)
   E.add(rotulo)
@@ -330,9 +330,12 @@ function crearPiston(m: Materiales, opciones: OpcionesPiston): Piston {
       dedos.push({ dedo, lado: s })
     }
   } else if (punta === 'sello') {
-    // punzon de marcado
-    cil(0.016, 0.03, m.alu, salida - 0.027, 0, 0, 'x', vastago, 24)
-    cil(0.012, grosor, m.acero, salida - grosor / 2, 0, 0, 'x', vastago, 24)
+    // cabezal de marcado por micropercusión: carcasa, franja de advertencia y aguja de carburo
+    const cabezal = estandar(0x26323e, { roughness: 0.45, metalness: 0.35 })
+    cajaR(0.044, 0.05, 0.046, cabezal, salida - 0.034, 0, 0, vastago, 0.005)
+    caja(0.006, 0.051, 0.047, m.amarillo, salida - 0.05, 0, 0, vastago)
+    cil(0.006, 0.006, m.acero, salida - 0.0095, 0, 0, 'x', vastago, 14)
+    cil(0.0022, 0.012, m.cromo, salida - 0.006, 0, 0, 'x', vastago, 10)
   } else {
     cajaR(
       grosor,
@@ -463,7 +466,85 @@ function pistones(E: Grupo, m: Materiales) {
     E,
   )
 
+  // controlador de la marcadora, en el poste izquierdo, con su pantalla
+  const controlador = estandar(0x2b3138, { roughness: 0.5, metalness: 0.3 })
+  const xc = X_MARCADO - 0.075
+  const zc = Z_LINEA - 0.16 + 0.032
+  cajaR(0.07, 0.085, 0.032, controlador, xc, 0.24 + dM, zc, E, 0.004)
+  const pantalla = letrero(0.05, 0.03, [128, 76], (g) => {
+    g.fillStyle = '#0d1820'
+    g.fillRect(0, 0, 128, 76)
+    g.fillStyle = '#3fd07a'
+    g.font = '700 18px monospace'
+    g.fillText('DMC 14x14', 8, 26)
+    g.fillStyle = '#9fb3c2'
+    g.font = '15px monospace'
+    g.fillText('L3 · LOTE A', 8, 52)
+  })
+  pantalla.position.set(xc, 0.25 + dM, zc + 0.0165)
+  E.add(pantalla)
+
   return { A, B, C, Z, T }
+}
+
+// Lector de código DataMatrix: verifica cada marca recién grabada. El anillo de luz se
+// prende un momento con cada lectura.
+function lectorDmc(E: Grupo, m: Materiales) {
+  const pieza = new THREE.Vector3(
+    X_MARCADO,
+    yPiezaEn(X_MARCADO) + 0.025,
+    Z_LINEA,
+  )
+  const lugar = new THREE.Vector3(
+    X_MARCADO + 0.075,
+    pieza.y + 0.1,
+    Z_LINEA + 0.075,
+  )
+  // poste hasta la mesa
+  cil(
+    0.006,
+    lugar.y - 0.012,
+    m.aluOsc,
+    lugar.x + 0.02,
+    (lugar.y - 0.012) / 2,
+    lugar.z + 0.02,
+    'y',
+    E,
+    10,
+  )
+  caja(0.03, 0.004, 0.03, m.aluOsc, lugar.x + 0.02, 0.002, lugar.z + 0.02, E)
+  const lector = new THREE.Group()
+  lector.position.copy(lugar)
+  const d = pieza.clone().sub(lugar)
+  lector.rotation.set(
+    -Math.atan2(d.y, Math.hypot(d.x, d.z)),
+    Math.atan2(d.x, d.z),
+    0,
+    'YXZ',
+  )
+  E.add(lector)
+  cajaR(
+    0.032,
+    0.032,
+    0.046,
+    estandar(0x2b3138, { roughness: 0.5 }),
+    0,
+    0,
+    -0.01,
+    lector,
+    0.004,
+  )
+  cil(0.011, 0.012, m.negro, 0, 0, 0.018, 'z', lector, 18)
+  const anillo = new THREE.MeshStandardMaterial({
+    color: 0x1d2a22,
+    emissive: 0x37e07a,
+    emissiveIntensity: 0,
+    roughness: 0.3,
+  })
+  const luz = new THREE.Mesh(new THREE.RingGeometry(0.012, 0.018, 24), anillo)
+  luz.position.z = 0.0245
+  lector.add(luz)
+  return anillo
 }
 
 // Almacen de piezas por gravedad.
@@ -849,142 +930,130 @@ function rampa(E: Grupo, m: Materiales) {
     placa.position.set(x, alturaCarril(-0.135) + 0.03, -0.14)
     E.add(placa)
   }
-  rotulo('ALUMINIO', 0.6025)
-  rotulo('PLASTICO', 0.7725)
+  rotulo('AL-4417', 0.6025)
+  rotulo('PA-2208', 0.7725)
 }
 
-const NOMBRE_TIPO: Record<Tipo, string> = { al: 'ALUMINIO', pl: 'PLASTICO' }
-const COLOR_TIPO: Record<Tipo, string> = { al: '#5c6b78', pl: '#1d2126' }
 const TIPO_CAJA: Tipo[] = ['al', 'pl'] // en el mismo orden que CAJAS
 
-// Una caja de cartón por material, en la mesa de empaque al final de la banda.
-function cajasEmpaque(E: Grupo, m: Materiales) {
+// Un contenedor KLT por número de parte, en la mesa de empaque al final de la banda.
+function cajasEmpaque(E: Grupo) {
   return TIPO_CAJA.map((tipo) => {
-    const g = new THREE.Group()
-    E.add(g)
-    const ancho = 0.16
-    const alto = 0.075
-    const t = 0.004
-    const etiqueta = textura(256, 96, (c) => {
-      c.fillStyle = '#b98a56'
-      c.fillRect(0, 0, 256, 96)
-      c.fillStyle = COLOR_TIPO[tipo]
-      c.fillRect(18, 14, 220, 68)
-      c.fillStyle = '#fff'
-      c.font = '700 34px Arial'
-      c.textAlign = 'center'
-      c.fillText(NOMBRE_TIPO[tipo], 128, 60)
-    })
-    const frente = estandar(0xffffff, { map: etiqueta, roughness: 0.9 })
-    caja(ancho, t, ancho, m.carton, 0, t / 2, 0, g)
-    caja(ancho, alto, t, m.carton, 0, alto / 2, -ancho / 2 + t / 2, g)
-    alta(
-      new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, t), [
-        m.carton,
-        m.carton,
-        m.carton,
-        m.carton,
-        frente,
-        m.carton,
-      ]),
-      g,
-      0,
-      alto / 2,
-      ancho / 2 - t / 2,
-    )
-    for (const s of [-1, 1])
-      caja(t, alto, ancho, m.carton, s * (ancho / 2 - t / 2), alto / 2, 0, g)
-    const solapas = [-1, 1].map((lado) => {
-      const pivote = new THREE.Group()
-      pivote.position.set((lado * ancho) / 2, alto, 0)
-      g.add(pivote)
-      caja(
-        ancho / 2 - 0.002,
-        0.003,
-        ancho - 0.002,
-        m.carton,
-        -lado * (ancho / 4),
-        0,
-        0,
-        pivote,
-      )
-      return { pivote, lado }
-    })
-    return { grupo: g, solapas }
+    const { grupo, tapa } = kltCompleto(tipo)
+    E.add(grupo)
+    return { grupo, tapa }
   })
 }
 
-// Tarima donde se apilan las cajas terminadas; cada una lleva una cinta del color de su material.
-function tarima(escena: THREE.Scene, m: Materiales) {
-  const T = new THREE.Group()
-  T.position.set(1.32, 0, 0.35)
-  escena.add(T)
-  for (const z of [-0.17, 0, 0.17])
-    caja(0.5, 0.05, 0.06, m.madera, 0, 0.025, z, T)
-  for (let i = 0; i < 5; i++)
-    caja(0.09, 0.015, 0.4, m.madera, -0.205 + i * 0.1025, 0.0575, 0, T)
-  const cintas: Record<Tipo, THREE.Material> = {
-    al: estandar(0x5c6b78),
-    pl: estandar(0x1d2126),
-  }
-  const lugares = []
-  for (let i = 0; i < CAJAS_POR_TARIMA; i++) {
-    const capa = Math.floor(i / 6)
-    const k = i % 6
-    const bulto = caja(
-      0.16,
-      0.079,
-      0.16,
-      m.carton,
-      -0.17 + (k % 3) * 0.17,
-      0.105 + capa * 0.08,
-      k < 3 ? -0.09 : 0.09,
-      T,
-    )
-    const cinta = caja(0.162, 0.03, 0.162, cintas.al, 0, 0, 0, bulto)
-    cinta.castShadow = false
-    bulto.visible = false
-    lugares.push({ bulto, cinta })
-  }
-  return { lugares, cintas }
+// Una barra entre dos puntos del plano x-y (para las tijeras y el cilindro de la elevadora).
+function tender(barra: THREE.Mesh, a: [number, number], b: [number, number]) {
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  barra.position.x = (a[0] + b[0]) / 2
+  barra.position.y = (a[1] + b[1]) / 2
+  barra.scale.y = Math.hypot(dx, dy)
+  barra.rotation.z = -Math.atan2(dx, dy)
 }
 
-// Los cubos que se clasifican. La marca es lo que deja el punzon: un anillo turquesa en el
-// aluminio y un cuadro naranja en el plastico.
-function piezas(E: Grupo) {
-  const cubo = new RoundedBoxGeometry(0.05, 0.05, 0.05, 3, 0.004)
-  const hoyo = new THREE.CircleGeometry(0.011, 20)
-  const anillo = new THREE.RingGeometry(0.014, 0.019, 28)
-  const negro = basico(0x0b0d10)
-  const turquesa = basico(0x39b8c4)
-  const cuadro = new THREE.RingGeometry(0.013, 0.02, 4)
-  const naranja = basico(0xf08a24)
-  const lista = []
-  for (let i = 0; i < TOTAL_PIEZAS; i++) {
-    const malla = alta(
-      new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(cubo),
-      E,
-      0,
-      0,
-      0,
-    )
-    const centro = new THREE.Mesh(hoyo, negro)
-    centro.rotation.x = -Math.PI / 2
-    centro.position.y = 0.0256
-    malla.add(centro)
-    const marca = new THREE.Mesh(anillo, turquesa)
-    marca.rotation.x = -Math.PI / 2
-    marca.position.y = 0.0258
-    marca.visible = false
-    malla.add(marca)
-    const marcaPl = new THREE.Mesh(cuadro, naranja)
-    marcaPl.rotation.set(-Math.PI / 2, 0, Math.PI / 4)
-    marcaPl.position.y = 0.0258
-    marcaPl.visible = false
-    malla.add(marcaPl)
-    lista.push({ malla, marca, marcaPl })
+// Tarima de embarque sobre una mesa elevadora de tijera: ahí el surtidor acomoda los
+// contenedores llenos y tapados, en dos capas de seis. La plataforma sube o baja con
+// subir(alto). Cada lugar tiene los dos números de parte y se ve el que toque.
+function tarima(escena: THREE.Scene, m: Materiales) {
+  const T = new THREE.Group()
+  T.position.set(TARIMA.x, 0, TARIMA.z)
+  escena.add(T)
+  const ANCHO = 0.58
+  const FONDO = 0.44
+  const LARGO_TIJERA = 0.64
+
+  // bastidor en el piso, unidad hidráulica y pedal
+  const bastidor = estandar(0x2b3138, { roughness: 0.6, metalness: 0.3 })
+  for (const lado of [-1, 1]) {
+    caja(ANCHO, 0.04, 0.04, bastidor, 0, 0.02, lado * (FONDO / 2 - 0.02), T)
+    caja(0.04, 0.04, FONDO, bastidor, lado * (ANCHO / 2 - 0.02), 0.02, 0, T)
   }
-  return lista
+  cajaR(0.11, 0.1, 0.12, m.azulMotor, ANCHO / 2 + 0.07, 0.05, -0.1, T, 0.01)
+  caja(0.08, 0.02, 0.06, m.goma, ANCHO / 2 + 0.07, 0.01, 0.07, T)
+
+  // plataforma con su orilla de seguridad, y la tarima de madera encima
+  const plataforma = new THREE.Group()
+  T.add(plataforma)
+  caja(ANCHO, 0.035, FONDO, m.amarillo, 0, -0.0175, 0, plataforma)
+  for (let i = 0; i < 6; i++)
+    caja(
+      0.045,
+      0.036,
+      0.004,
+      m.negro,
+      -ANCHO / 2 + 0.045 + i * 0.098,
+      -0.0175,
+      -FONDO / 2 - 0.001,
+      plataforma,
+    )
+  for (const z of [-0.17, 0, 0.17])
+    caja(0.52, 0.05, 0.06, m.madera, 0, 0.025, z, plataforma)
+  for (let i = 0; i < 5; i++)
+    caja(0.09, 0.015, 0.4, m.madera, -0.21 + i * 0.105, 0.0575, 0, plataforma)
+
+  // tijeras: dos brazos cruzados por lado, con su eje al centro, y el cilindro que las abre
+  const unidad = new THREE.BoxGeometry(0.028, 1, 0.014)
+  const tijeras = [-1, 1].flatMap((lado) =>
+    [-1, 1].map((signo) => {
+      const brazo = new THREE.Mesh(unidad, m.amarillo)
+      brazo.castShadow = true
+      brazo.position.z = lado * (FONDO / 2 - 0.06)
+      T.add(brazo)
+      return { brazo, signo }
+    }),
+  )
+  const eje = cil(0.012, FONDO - 0.09, m.acero, 0, 0, 0, 'z', T, 12)
+  const camisa = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.022, 0.022, 1, 14),
+    m.viga,
+  )
+  const vastago = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.009, 0.009, 1, 10),
+    m.cromo,
+  )
+  T.add(camisa, vastago)
+
+  function subir(alto: number) {
+    plataforma.position.y = alto
+    const abajo = 0.055
+    const arriba = alto - 0.047
+    const cruce = (abajo + arriba) / 2
+    const media =
+      Math.sqrt(Math.max(0.01, LARGO_TIJERA ** 2 - (arriba - abajo) ** 2)) / 2
+    for (const { brazo, signo } of tijeras)
+      tender(brazo, [-signo * media, abajo], [signo * media, arriba])
+    eje.position.y = cruce
+    const base: [number, number] = [-0.17, 0.05]
+    const punta: [number, number] = [0.02, cruce - 0.015]
+    tender(vastago, base, punta)
+    const largo = Math.hypot(punta[0] - base[0], punta[1] - base[1])
+    const k = Math.min(1, 0.2 / largo)
+    tender(camisa, base, [
+      base[0] + (punta[0] - base[0]) * k,
+      base[1] + (punta[1] - base[1]) * k,
+    ])
+  }
+  subir(TARIMA.alto)
+
+  const lugares = []
+  for (let i = 0; i < CAJAS_POR_TARIMA; i++) {
+    const { x, y, z } = lugarEnTarima(i)
+    const porTipo = Object.fromEntries(
+      TIPO_CAJA.map((tipo) => {
+        const g = kltSencillo(tipo)
+        g.position.set(x, y, z)
+        g.visible = false
+        plataforma.add(g)
+        return [tipo, g]
+      }),
+    ) as Record<Tipo, THREE.Group>
+    lugares.push(porTipo)
+  }
+  return { lugares, subir }
 }
 
 export function construirCelda(escena: THREE.Scene, E: Grupo, m: Materiales) {
@@ -1002,10 +1071,11 @@ export function construirCelda(escena: THREE.Scene, E: Grupo, m: Materiales) {
     carro,
     banderas,
     acomodarCadena,
-    cajas: cajasEmpaque(E, m),
+    cajas: cajasEmpaque(E),
+    lector: lectorDmc(E, m),
     banda: construirBanda(E, m),
     tarima: tarima(escena, m),
-    piezas: piezas(E),
+    piezas: crearPiezas(E),
   }
 }
 

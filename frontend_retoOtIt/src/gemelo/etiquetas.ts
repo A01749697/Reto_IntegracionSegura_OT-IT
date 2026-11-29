@@ -49,6 +49,7 @@ export type ClaveEtiqueta =
   | 'si2'
   | 'si3'
   | 'pinza'
+  | 'lector'
 
 type Definicion = {
   clave: ClaveEtiqueta // el texto está en los diccionarios de idioma (gemelo.escena.etiquetas)
@@ -101,6 +102,11 @@ function definiciones(planta: Planta): Definicion[] {
       senal: 'sc1',
     },
     { clave: 'marcador', punto: [X_MARCADO, yM + 0.38, Z_LINEA], senal: 'yC' },
+    {
+      clave: 'lector',
+      punto: [X_MARCADO + 0.075, yM + 0.12, Z_LINEA + 0.075],
+      detalle: true,
+    },
     { clave: 'guia', punto: [GUIA_X0 + 0.42, yI - 0.03, Z_LINEA + 0.06] },
     {
       clave: 'deposito',
@@ -111,7 +117,7 @@ function definiciones(planta: Planta): Definicion[] {
     { clave: 'carriles', punto: [0.86, 0.2, -0.05] },
     { clave: 'banda', punto: [0.6, 0.08, 0.3] },
     { clave: 'cajas', punto: [0.96, 0.13, 0.43] },
-    { clave: 'tarima', punto: [1.57, -0.62, 0.35] },
+    { clave: 'tarima', punto: [1.42, 0.08, 0.94] },
     { clave: 'plc', punto: [-0.66, 0.34, -0.33] },
     { clave: 'electrovalvulas', punto: [-0.18, 0.21, -0.4] },
     { clave: 'torreta', punto: [-0.93, 0.55, -0.41] },
