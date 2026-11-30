@@ -275,7 +275,9 @@ describe('PaginaGemelo, vista y secuencia', () => {
     expect(screen.getByText('Pieza en el depósito')).toBeInTheDocument()
     expect(screen.getByText('Tope baja')).toBeInTheDocument()
     expect(screen.getAllByText('Sin pieza')).toHaveLength(2)
-    expect(screen.getByText('6.00 bar')).toBeInTheDocument()
+    // la presión de aire y la posición del carro no las manda la celda: no se muestran
+    expect(screen.queryByText('Presión de aire')).not.toBeInTheDocument()
+    expect(screen.queryByText('Posición del carro')).not.toBeInTheDocument()
   })
 })
 

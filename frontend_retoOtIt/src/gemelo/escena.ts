@@ -18,6 +18,7 @@ import {
   lugarEnTarima,
   mesaAMundo,
   mundoAMesa,
+  PLACA,
   TARIMA,
   PARADAS_CARRO,
   PIEZAS_VISIBLES_ALMACEN,
@@ -25,7 +26,8 @@ import {
   Y_PIEZA,
   Z_LINEA,
 } from './medidas'
-import { construirNave } from './nave'
+import { construirNave, GABINETE } from './nave'
+import { crearNavegacion, type ModoNavegacion } from './navegacion'
 import type { SenalDigital } from './senales'
 import { construirTablero } from './tablero'
 import { crearTrabajadores, type Agarre } from './trabajadores'
@@ -139,9 +141,34 @@ export function crearEscena({
   const orbita = new OrbitControls(camara, lienzo)
   orbita.target.set(...VISTAS.General.hacia)
   orbita.enableDamping = true
-  orbita.minDistance = 0.5
-  orbita.maxDistance = 14
+  orbita.minDistance = 0.2
+  orbita.maxDistance = 18
   orbita.maxPolarAngle = Math.PI * 0.495
+  orbita.zoomToCursor = true
+  // lo que no se atraviesa al caminar: la máquina, la mesa elevadora y el gabinete
+  const navegacion = crearNavegacion(camara, lienzo, orbita, [
+    {
+      x0: -PLACA.x - 0.03,
+      x1: PLACA.x + 0.03,
+      z0: -PLACA.z - 0.03,
+      z1: PLACA.z + 0.03,
+      alto: 2.35,
+    },
+    {
+      x0: TARIMA.x - TARIMA.largo / 2 - 0.05,
+      x1: TARIMA.x + TARIMA.largo / 2 + 0.25,
+      z0: TARIMA.z - TARIMA.fondo / 2 - 0.05,
+      z1: TARIMA.z + TARIMA.fondo / 2 + 0.05,
+      alto: 1.5,
+    },
+    {
+      x0: GABINETE.x - 0.42,
+      x1: GABINETE.x + 0.42,
+      z0: GABINETE.z - 0.22,
+      z1: GABINETE.z + 0.22,
+      alto: 2.1,
+    },
+  ])
 
   const m = crearMateriales()
   // en vivo, la pieza cuyo material todavía no se sabe
@@ -368,6 +395,12 @@ export function crearEscena({
     vuelo = null
   }
   orbita.addEventListener('start', cancelarVuelo)
+  // en recorrido la cámara la mueve la navegación: tocar la escena también detiene el vuelo
+  const cancelarEnRecorrido = () => {
+    if (navegacion.modo() === 'recorrido') vuelo = null
+  }
+  lienzo.addEventListener('pointerdown', cancelarEnRecorrido)
+  lienzo.addEventListener('wheel', cancelarEnRecorrido)
 
   // --- bucle de dibujo
   let ancho = 0
@@ -428,22 +461,26 @@ export function crearEscena({
       senales.torreta === 3 || senales.torreta === 4,
     )
 
+    if (navegacion.mover(segundos)) vuelo = null
     if (vuelo) {
       vuelo.t = Math.min(1, vuelo.t + segundos / SEGUNDOS_VUELO)
       const k = vuelo.t * vuelo.t * (3 - 2 * vuelo.t)
       camara.position.lerpVectors(vuelo.desde, vuelo.desdeFinal, k)
       orbita.target.lerpVectors(vuelo.hacia, vuelo.haciaFinal, k)
+      navegacion.seguirVuelo(orbita.target)
       if (vuelo.t >= 1) vuelo = null
     }
-    orbita.update()
+    if (navegacion.modo() === 'orbita') orbita.update()
     // de cerca no se dibuja el resguardo, para ver el mecanismo
     maquina.guarda.visible = !maquina.ocultarResguardo(camara.position)
     pintor.render(escena, camara)
 
     medirObstaculos(ahora)
+    const foco = navegacion.foco()
     etiquetas.pintar(
       camara,
-      camara.position.distanceTo(orbita.target) > 3.6,
+      camara.position.distanceTo(foco) > 3.6,
+      foco,
       maquina.guarda.visible,
       ancho,
       alto,
@@ -473,9 +510,16 @@ export function crearEscena({
       }
     },
     mostrarEtiquetas: etiquetas.mostrar,
+    ponerNavegacion(modo: ModoNavegacion) {
+      vuelo = null
+      navegacion.ponerModo(modo)
+    },
     destruir() {
       cancelAnimationFrame(cuadroPendiente)
       orbita.removeEventListener('start', cancelarVuelo)
+      lienzo.removeEventListener('pointerdown', cancelarEnRecorrido)
+      lienzo.removeEventListener('wheel', cancelarEnRecorrido)
+      navegacion.destruir()
       orbita.dispose()
       etiquetas.destruir()
       liberar(escena)
