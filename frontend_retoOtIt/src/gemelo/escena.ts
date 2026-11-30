@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { construirCelda } from './celda'
+import { construirMaquina } from './maquina'
 import { KLT } from './klt'
 import { crearEtiquetas, type Rect } from './etiquetas'
 import { avanzarGemelo, type Gemelo } from './gemelo'
@@ -13,7 +14,10 @@ import {
   BANDA,
   CAJA_Y,
   CAJAS,
+  ESCALA,
   lugarEnTarima,
+  mesaAMundo,
+  mundoAMesa,
   TARIMA,
   PARADAS_CARRO,
   PIEZAS_VISIBLES_ALMACEN,
@@ -72,16 +76,16 @@ const SEGUNDOS_VUELO = 0.9
 function luces(escena: THREE.Scene) {
   escena.add(new THREE.HemisphereLight(0xe6edf3, 0x3a4148, 0.75))
   const sol = new THREE.DirectionalLight(0xffffff, 2.2)
-  sol.position.set(2.2, 4.2, 2.6)
+  sol.position.set(3.2, 6.5, 4)
   sol.castShadow = true
-  sol.shadow.mapSize.set(2048, 2048)
+  sol.shadow.mapSize.set(3072, 3072)
   Object.assign(sol.shadow.camera, {
-    left: -3.2,
-    right: 3.2,
-    top: 3.2,
-    bottom: -3.2,
-    near: 0.5,
-    far: 12,
+    left: -5,
+    right: 5,
+    top: 5,
+    bottom: -5,
+    near: 1,
+    far: 18,
   })
   sol.shadow.bias = -0.0004
   sol.shadow.normalBias = 0.01
@@ -124,7 +128,7 @@ export function crearEscena({
 
   const escena = new THREE.Scene()
   escena.background = new THREE.Color(FONDO)
-  escena.fog = new THREE.Fog(FONDO, 10, 30)
+  escena.fog = new THREE.Fog(FONDO, 14, 34)
   const ambiente = new THREE.PMREMGenerator(pintor)
   const reflejos = ambiente.fromScene(new RoomEnvironment(), 0.04)
   escena.environment = reflejos.texture
@@ -136,7 +140,7 @@ export function crearEscena({
   orbita.target.set(...VISTAS.General.hacia)
   orbita.enableDamping = true
   orbita.minDistance = 0.5
-  orbita.maxDistance = 9
+  orbita.maxDistance = 14
   orbita.maxPolarAngle = Math.PI * 0.495
 
   const m = crearMateriales()
@@ -144,18 +148,26 @@ export function crearEscena({
   const nave = construirNave(escena, m)
   const trabajadores = crearTrabajadores(escena)
   let reloj = 0
+  const maquina = construirMaquina(escena, m)
+  // el mecanismo, sobre la placa de la máquina y a su escala
   const mesa = new THREE.Group()
   mesa.position.y = ALTURA_MESA
+  mesa.scale.setScalar(ESCALA)
   escena.add(mesa)
   const celda = construirCelda(escena, mesa, m)
-  const tablero = construirTablero(mesa, m, celda.pistones)
+  const tablero = construirTablero(
+    mesa,
+    m,
+    celda.pistones,
+    maquina.soporteTorreta,
+  )
   const etiquetas = crearEtiquetas(capaEtiquetas, planta)
 
   let lecturasVistas = planta.lecturas
   let destello = 0
 
-  // Dónde va un contenedor (coordenadas de la mesa; y es su fondo): en la mesa de empaque,
-  // en manos del surtidor, o bajando a su lugar en la tarima.
+  // Dónde va un contenedor (coordenadas de la mesa, porque el contenedor cuelga de ella;
+  // y es su fondo): en la máquina, en manos del surtidor, o bajando a su lugar en la tarima.
   type Lugar = { x: number; y: number; z: number; giro: number }
   const suave = (v: number) => {
     const k = Math.min(1, Math.max(0, v))
@@ -167,29 +179,34 @@ export function crearEscena({
     z: a.z + (b.z - a.z) * k,
     giro: a.giro + (b.giro - a.giro) * k,
   })
-  // el lugar n de la tarima (con la plataforma a la altura que tendrá al ponerlo)
+  const desdeMundo = (x: number, y: number, z: number, giro: number) => {
+    const [mx, my, mz] = mundoAMesa([x, y, z])
+    return { x: mx, y: my, z: mz, giro }
+  }
+  // el lugar n de la tarima (con la plataforma a la altura que tendrá al ponerlo); va con
+  // el lado largo de frente
   function enTarima(n: number): Lugar {
     const lugar = lugarEnTarima(n)
-    return {
-      x: TARIMA.x + lugar.x,
-      y: alturaPlataforma(n) + lugar.y - ALTURA_MESA,
-      z: TARIMA.z + lugar.z,
-      giro: 0,
-    }
+    return desdeMundo(
+      TARIMA.x + lugar.x,
+      alturaPlataforma(n) + lugar.y,
+      TARIMA.z + lugar.z,
+      Math.PI / 2,
+    )
   }
   function posicionCaja(i: number): Lugar {
     const enMesa: Lugar = { x: CAJAS[i].x, y: CAJA_Y, z: CAJAS[i].z, giro: 0 }
     const caja = planta.cajas[i]
     const e = planta.empacador
     if (caja.estado !== 'cargada' || e.caja !== i) return enMesa
-    // a la altura de la cintura, con las manos a los lados
+    // a la altura de la cintura, tomado de las asas, con el lado largo de través
     const adelante = 0.3
-    const enManos: Lugar = {
-      x: e.x + Math.sin(e.giro) * adelante,
-      y: 0.92 - ALTURA_MESA,
-      z: e.z + Math.cos(e.giro) * adelante,
-      giro: e.giro + Math.PI / 2,
-    }
+    const enManos = desdeMundo(
+      e.x + Math.sin(e.giro) * adelante,
+      0.87,
+      e.z + Math.cos(e.giro) * adelante,
+      e.giro + Math.PI / 2,
+    )
     if (e.estado === 'toma')
       return mezcla(enMesa, enManos, suave((e.t - 0.55) / 0.4))
     if (e.estado === 'deja')
@@ -217,12 +234,8 @@ export function crearEscena({
           : enTarima(planta.tarima.length - 1)
     }
     if (!lugar || peso <= 0) return null
-    return {
-      x: lugar.x,
-      y: lugar.y + ALTURA_MESA + KLT.alto / 2,
-      z: lugar.z,
-      peso,
-    }
+    const [x, y, z] = mesaAMundo([lugar.x, lugar.y + KLT.alto / 2, lugar.z])
+    return { x, y, z, peso }
   }
 
   let plataforma = alturaPlataforma(planta.tarima.length)
@@ -255,7 +268,7 @@ export function crearEscena({
       grupo.rotation.y = lugar.giro
       grupo.scale.setScalar(Math.max(0.001, caja.escala))
       tapa.visible = caja.cierre > 0
-      tapa.position.y = KLT.alto + 0.004 + (1 - caja.cierre) * 0.06
+      tapa.position.y = KLT.alto + 0.003 + (1 - caja.cierre) * 0.06
     })
     celda.tarima.subir(plataforma)
     celda.tarima.lugares.forEach((porTipo, i) => {
@@ -423,12 +436,15 @@ export function crearEscena({
       if (vuelo.t >= 1) vuelo = null
     }
     orbita.update()
+    // de cerca no se dibuja el resguardo, para ver el mecanismo
+    maquina.guarda.visible = !maquina.ocultarResguardo(camara.position)
     pintor.render(escena, camara)
 
     medirObstaculos(ahora)
     etiquetas.pintar(
       camara,
-      camara.position.distanceTo(orbita.target) > 2.4,
+      camara.position.distanceTo(orbita.target) > 3.6,
+      maquina.guarda.visible,
       ancho,
       alto,
       senales,

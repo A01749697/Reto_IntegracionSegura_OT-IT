@@ -744,6 +744,8 @@ export const es = {
         sensorMetal: 'Sensor inductivo (SI-1)',
         sujecion: 'Fijación (PD-2)',
         lector: 'Lector DMC',
+        resguardo: 'Resguardo con interlock',
+        cortina: 'Cortina de luz (zona de carga)',
         sc2: 'SC-2',
         ls3: 'LS-3',
         ls4: 'LS-4',
