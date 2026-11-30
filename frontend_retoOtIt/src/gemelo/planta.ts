@@ -11,6 +11,7 @@ import {
   CAJAS_POR_TARIMA,
   CARRERA,
   CARRILES,
+  ESCALA,
   lugarEnTarima,
   GUIA_X0,
   GUIA_X1,
@@ -432,7 +433,8 @@ function moverEnBanda(planta: Planta, dt: number) {
     p.caja = indice
     p.estado = 'cae'
     p.vy = 0
-    p.destino = [lugar % 2 ? 0.04 : -0.04, 0.029, lugar < 2 ? -0.04 : 0.04]
+    // 2 × 2 dentro del KLT (su lado largo va a lo largo de z)
+    p.destino = [lugar % 2 ? 0.027 : -0.027, 0.034, lugar < 2 ? -0.04 : 0.04]
     planta.desvio = p.tipo
     anotar(planta, p, { contenedor: planta.contenedores[indice] + 1 })
   }
@@ -548,7 +550,8 @@ function moverEmpacador(planta: Planta, s: Senales, dt: number) {
       break
     }
     case 'va':
-      if (caminar(e, SURTIDOR.tomarX, CAJAS[e.caja].z, dt)) ir('toma')
+      // la máquina se dibuja a ESCALA: el contenedor queda en z * ESCALA del mundo
+      if (caminar(e, SURTIDOR.tomarX, CAJAS[e.caja].z * ESCALA, dt)) ir('toma')
       break
     case 'toma': // se agacha, toma el contenedor y lo levanta
       girar(e, -Math.PI / 2, dt)

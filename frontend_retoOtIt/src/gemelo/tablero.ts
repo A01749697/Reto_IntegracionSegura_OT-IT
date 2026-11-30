@@ -291,12 +291,14 @@ function mangueras(
   }
 }
 
-function torreta(E: Grupo, m: Materiales) {
-  const x = -0.93
-  const z = -0.41
+// Torreta en su poste; 'poste' es lo alto del tubo (las lámparas van encima).
+function torreta(E: THREE.Object3D, m: Materiales, poste = 0.3) {
+  const x = 0
+  const z = 0
+  const d = poste - 0.3
   cil(0.03, 0.012, m.negro, x, 0.006, z, 'y', E)
-  cil(0.011, 0.3, m.alu, x, 0.16, z, 'y', E, 16)
-  cil(0.03, 0.02, m.negro, x, 0.32, z, 'y', E)
+  cil(0.011, poste, m.alu, x, 0.01 + poste / 2, z, 'y', E, 16)
+  cil(0.03, 0.02, m.negro, x, 0.32 + d, z, 'y', E)
   const luz = (color: number, nivel: number) => {
     const lente = new THREE.MeshStandardMaterial({
       color,
@@ -306,7 +308,7 @@ function torreta(E: Grupo, m: Materiales) {
       transparent: true,
       opacity: 0.9,
     })
-    const y = 0.356 + nivel * 0.054
+    const y = 0.356 + d + nivel * 0.054
     cil(0.028, 0.05, lente, x, y, z, 'y', E, 28).castShadow = false
     cil(0.03, 0.004, m.negro, x, y + 0.027, z, 'y', E, 28)
     const halo = new THREE.SpriteMaterial({
@@ -329,14 +331,16 @@ function torreta(E: Grupo, m: Materiales) {
     amarilla: luz(0xf2b233, 1),
     roja: luz(0xf2392f, 2),
   }
-  cil(0.03, 0.012, m.negro, x, 0.498, z, 'y', E, 28, 0.02)
+  cil(0.03, 0.012, m.negro, x, 0.498 + d, z, 'y', E, 28, 0.02)
   return luces
 }
 
+// soporteTorreta: dónde va la torreta (arriba del resguardo de la máquina).
 export function construirTablero(
   E: Grupo,
   m: Materiales,
   cilindros: { A: Piston; B: Piston; C: Piston },
+  soporteTorreta: THREE.Object3D,
 ) {
   const { cpu, entradas, salidas } = plc(E, m)
   const isla = valvulas(E, m)
@@ -348,7 +352,7 @@ export function construirTablero(
     salidas,
     valvulas: isla.map((v) => v.foco),
     aguja,
-    torreta: torreta(E, m),
+    torreta: torreta(soporteTorreta, m, 0.05),
   }
 }
 

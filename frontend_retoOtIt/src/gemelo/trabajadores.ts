@@ -1,11 +1,11 @@
 // Personal de la línea, en figuras sencillas con su equipo de seguridad: casco, chaleco
 // reflejante, lentes y zapato de seguridad.
-//   - Surtidor: lleva cada contenedor lleno de la mesa de empaque a la tarima de embarque.
+//   - Surtidor: lleva cada contenedor lleno de la máquina a la tarima de embarque.
 //     Dónde está y qué hace lo decide la planta (planta.empacador); aquí solo se dibuja.
 //   - Operador: frente a la pantalla del pedestal; si la línea se detiene, voltea a verla.
 import * as THREE from 'three'
 import type { Empacador } from './planta'
-import { KLT } from './klt'
+import { KLT_MUNDO, OPERADOR } from './medidas'
 import { cajaR, cil, estandar, textura } from './materiales'
 
 type Brazo = { pivote: THREE.Group; codo: THREE.Group }
@@ -127,7 +127,7 @@ const BRAZO = 0.3
 const ANTEBRAZO = 0.29 // del codo al centro de la mano
 const MANO = 0.045
 // cada mano va pegada a un costado del contenedor
-const MANO_X = KLT.ancho / 2 + 0.004 + MANO
+const MANO_X = KLT_MUNDO.largo / 2 + 0.006 + MANO // lo toma de las asas
 
 const limitar = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
@@ -215,11 +215,13 @@ export function crearTrabajadores(escena: THREE.Scene) {
     pantalon: 0x3a3f46,
     piel: 0x8d5524,
   })
-  operador.grupo.position.set(-1.27, 0, 1.22)
+  operador.grupo.position.set(OPERADOR.x, 0, OPERADOR.z)
   operador.grupo.rotation.y = 0.5 + Math.PI
   // hacia dónde queda la celda desde el operador, respecto a su frente
   const haciaLaCelda =
-    Math.atan2(1.27, -1.22) - operador.grupo.rotation.y + Math.PI * 2
+    Math.atan2(-OPERADOR.x, -OPERADOR.z) -
+    operador.grupo.rotation.y +
+    Math.PI * 2
 
   // t: segundos; e: el surtidor según la planta; agarre: su contenedor, si lo toca;
   // detenida: la línea está en paro o reset

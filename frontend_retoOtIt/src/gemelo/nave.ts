@@ -12,10 +12,12 @@ import {
   type Materiales,
 } from './materiales'
 import { kltSencillo } from './klt'
-import { TARIMA } from './medidas'
+import { ESCALA, PEDESTAL, TARIMA } from './medidas'
 import type { Senales } from './senales'
 
 const AMARILLO = 0xe0b21a
+// la cerca de seguridad alrededor de la máquina (el frente queda con barrera de luz)
+const CERCA = { x0: -3.25, x1: 3.95, z0: -2.25, z1: 2.0, lados: 1.35 }
 
 function ruido(g: CanvasRenderingContext2D, w: number, h: number, n: number) {
   for (let i = 0; i < n; i++) {
@@ -67,21 +69,30 @@ function piso(escena: THREE.Scene, tFranjas: THREE.Texture) {
   tapete(30, 1.5, estandar(0x2f7d52), 0, 3, 0.003, escena)
   tapete(30, 0.08, raya, 0, 2.21, 0.004, escena)
   tapete(30, 0.08, raya, 0, 3.79, 0.004, escena)
-  tapete(4.3, 0.08, raya, 0.05, 1.2, 0.004, escena)
-  tapete(4.3, 0.08, raya, 0.05, -1.42, 0.004, escena)
-  tapete(0.08, 2.7, raya, 2.2, -0.11, 0.004, escena)
-  tapete(0.08, 2.7, raya, -2.1, -0.11, 0.004, escena)
+  const { x0, x1, z0, z1 } = CERCA
+  tapete(x1 - x0, 0.08, raya, (x0 + x1) / 2, z1, 0.004, escena)
+  tapete(x1 - x0, 0.08, raya, (x0 + x1) / 2, z0, 0.004, escena)
+  tapete(0.08, z1 - z0, raya, x1, (z0 + z1) / 2, 0.004, escena)
+  tapete(0.08, z1 - z0, raya, x0, (z0 + z1) / 2, 0.004, escena)
   // zona de la tarima de embarque
   tapete(
-    0.78,
-    0.54,
+    TARIMA.largo + 0.4,
+    TARIMA.fondo + 0.36,
     estandar(0xffffff, { map: tFranjas }),
     TARIMA.x,
     TARIMA.z,
     0.005,
     escena,
   )
-  tapete(0.64, 0.42, estandar(0x7d8388), TARIMA.x, TARIMA.z, 0.006, escena)
+  tapete(
+    TARIMA.largo + 0.2,
+    TARIMA.fondo + 0.16,
+    estandar(0x7d8388),
+    TARIMA.x,
+    TARIMA.z,
+    0.006,
+    escena,
+  )
 }
 
 // Lo que esta lejos no proyecta sombra: asi rinde mas.
@@ -250,22 +261,23 @@ function cercaSeguridad(cerca: THREE.Group) {
         caja(ancho, 0.03, 0.03, tubo, x, y, z, cerca).rotation.y = giro
     }
   }
-  tramo(-2.1, -1.42, 2.2, -1.42)
-  tramo(-2.1, -1.42, -2.1, 0.7)
-  tramo(2.2, -1.42, 2.2, 0.7)
-  for (const x of [-2.1, 2.2]) {
-    caja(0.06, 1.5, 0.06, tubo, x, 0.75, 1.15, cerca)
-    caja(0.16, 0.012, 0.16, tubo, x, 0.006, 1.15, cerca)
+  const { x0, x1, z0, z1, lados } = CERCA
+  tramo(x0, z0, x1, z0)
+  tramo(x0, z0, x0, lados)
+  tramo(x1, z0, x1, lados)
+  for (const x of [x0, x1]) {
+    caja(0.06, 1.5, 0.06, tubo, x, 0.75, z1 - 0.05, cerca)
+    caja(0.16, 0.012, 0.16, tubo, x, 0.006, z1 - 0.05, cerca)
     const haz = x + (x < 0 ? 0.034 : -0.034)
-    caja(0.012, 1.2, 0.03, basico(0xd2281f), haz, 0.85, 1.15, cerca)
+    caja(0.012, 1.2, 0.03, basico(0xd2281f), haz, 0.85, z1 - 0.05, cerca)
   }
   return tubo
 }
 
-// Gabinete electrico de piso con su ducto hacia la maquina.
+// Gabinete electrico de piso con su charola de cables hacia la maquina.
+export const GABINETE = { x: -2.55, z: -1.6 }
 function gabinete(cerca: THREE.Group, m: Materiales, tubo: THREE.Material) {
-  const x = -1.62
-  const z = -0.98
+  const { x, z } = GABINETE
   const lamina = estandar(0xc9ced2, { roughness: 0.55, metalness: 0.2 })
   const puerta = estandar(0xd5dade, { roughness: 0.5, metalness: 0.2 })
   cajaR(0.8, 1.9, 0.42, lamina, x, 1.05, z, cerca, 0.01)
@@ -293,15 +305,17 @@ function gabinete(cerca: THREE.Group, m: Materiales, tubo: THREE.Material) {
   )
   for (let i = 0; i < 7; i++)
     caja(0.2, 0.008, 0.004, m.viga, x - 0.2, 0.42 - i * 0.022, z + 0.216, cerca)
-  caja(0.16, 0.06, 1, m.viga, x + 0.33, 1.97, z + 0.29, cerca)
-  caja(1.15, 0.06, 0.16, m.viga, x + 0.85, 1.97, -0.6, cerca)
-  caja(0.1, 0.72, 0.06, m.viga, -0.3, 1.63, -0.6, cerca)
+  // charola: sube del gabinete, cruza por arriba y baja al resguardo de la máquina
+  const charola = estandar(0x8d969d, { metalness: 0.6, roughness: 0.45 })
+  caja(0.16, 0.42, 0.08, charola, x + 0.25, 2.21, z, cerca)
+  caja(1.1, 0.06, 0.18, charola, x + 0.8, 2.45, z, cerca)
+  caja(0.18, 0.06, 0.72, charola, x + 1.35, 2.45, z + 0.36, cerca)
+  caja(0.12, 0.25, 0.07, charola, x + 1.35, 2.33, z + 0.72, cerca)
 }
 
 // Pedestal del operador. Devuelve el lienzo de su pantalla para irlo repintando.
 function pedestal(cerca: THREE.Group, m: Materiales) {
-  const x = -1.5
-  const z = 0.82
+  const { x, z } = PEDESTAL
   caja(0.34, 0.02, 0.34, m.viga, x, 0.01, z, cerca)
   caja(0.08, 1.1, 0.08, m.viga, x, 0.56, z, cerca)
   const consola = new THREE.Group()
@@ -387,29 +401,36 @@ export function construirNave(escena: THREE.Scene, m: Materiales) {
   gabinete(junto, m, tubo)
   const { g, tPantalla } = pedestal(junto, m)
 
-  // bajada de aire comprimido desde la nave
-  cil(0.022, 5.3, m.azul, 1.3, 4.25, -1.2, 'y', junto, 14)
-  cil(0.022, 0.75, m.azul, 1.3, 1.6, -0.84, 'z', junto, 14)
-  cil(0.022, 0.72, m.azul, 1.3, 1.25, -0.47, 'y', junto, 14)
-  cil(0.035, 0.07, m.laton, 1.3, 1.6, -1.2, 'y', junto, 14)
-  cil(0.035, 0.07, m.laton, 1.3, 1.6, -0.47, 'y', junto, 14)
-  // contenedores KLT vacíos, apilados sobre su tarima, listos para la línea
-  caja(1.1, 0.13, 0.9, m.madera, 1.45, 0.065, -0.72, junto)
-  for (let k = 0; k < 6; k++) {
-    const tipo = k < 3 ? 'al' : 'pl'
-    const x = 1.07 + (k % 3) * 0.19 + (k < 3 ? 0 : 0.17)
-    const z = -0.72 + (k < 3 ? -0.18 : 0.18)
-    for (let n = 0; n < 4 + (k % 2); n++) {
-      const klt = kltSencillo(tipo, false)
-      // vacíos se meten uno en otro: cada uno sobresale poco
-      klt.position.set(x, 0.13 + n * 0.028, z)
-      junto.add(klt)
+  // bajada de aire comprimido desde la nave hasta la parte de atrás de la máquina
+  const aire = { x: 1.0, z: -1.7 }
+  cil(0.022, 5.3, m.azul, aire.x, 4.25, aire.z, 'y', junto, 14)
+  cil(0.022, 0.8, m.azul, aire.x, 1.6, aire.z + 0.4, 'z', junto, 14)
+  cil(0.022, 0.5, m.azul, aire.x, 1.35, aire.z + 0.8, 'y', junto, 14)
+  cil(0.035, 0.07, m.laton, aire.x, 1.6, aire.z, 'y', junto, 14)
+  cil(0.035, 0.07, m.laton, aire.x, 1.6, aire.z + 0.8, 'y', junto, 14)
+  // contenedores KLT vacíos sobre su tarima, listos para la línea (no se anidan: se estiban)
+  const vacios = { x: 3.1, z: -1.15 }
+  caja(1.2, 0.144, 0.8, m.madera, vacios.x, 0.072, vacios.z, junto)
+  for (let col = 0; col < 3; col++)
+    for (let fila = 0; fila < 3; fila++) {
+      const tipo = col === 0 ? 'al' : 'pl'
+      const pisos = 2 + ((col * 2 + fila) % 3)
+      for (let n = 0; n < pisos; n++) {
+        const klt = kltSencillo(tipo, false)
+        klt.scale.setScalar(ESCALA)
+        klt.rotation.y = Math.PI / 2
+        klt.position.set(
+          vacios.x - 0.38 + col * 0.38,
+          0.144 + n * 0.148,
+          vacios.z - 0.25 + fila * 0.25,
+        )
+        junto.add(klt)
+      }
     }
-  }
   // extintor
   const rojo = estandar(0xc9241c, { roughness: 0.4 })
-  cil(0.07, 0.42, rojo, -2, 0.6, -1.3, 'y', junto, 16)
-  cil(0.02, 0.1, m.viga, -2, 0.85, -1.3, 'y', junto, 10)
+  cil(0.07, 0.42, rojo, -3.05, 0.6, -2.05, 'y', junto, 16)
+  cil(0.02, 0.1, m.viga, -3.05, 0.85, -2.05, 'y', junto, 10)
 
   // La pantalla del operador repite el estado y los contadores.
   function pintarPantalla(s: Senales) {

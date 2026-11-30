@@ -748,6 +748,8 @@ export const en: Diccionario<typeof es> = {
         sensorMetal: 'Inductive sensor (SI-1)',
         sujecion: 'Clamp (PD-2)',
         lector: 'DMC reader',
+        resguardo: 'Interlocked guarding',
+        cortina: 'Light curtain (loading zone)',
         sc2: 'SC-2',
         ls3: 'LS-3',
         ls4: 'LS-4',

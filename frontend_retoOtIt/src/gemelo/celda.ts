@@ -21,6 +21,7 @@ import {
   alturaCarril,
   CAJAS_POR_TARIMA,
   CARRERA,
+  ESCALA,
   GUIA_X0,
   GUIA_X1,
   lugarEnTarima,
@@ -71,67 +72,6 @@ export const CADENA = {
   radio: 0.029,
   largo: 0.66,
   z: Z_VIGA,
-}
-
-// Placa de acero sobre una base soldada y anclada al piso.
-function bancada(E: Grupo, m: Materiales) {
-  const base = estandar(0x34424f, { roughness: 0.55, metalness: 0.35 })
-  const puerta = estandar(0x41515f, { roughness: 0.5, metalness: 0.35 })
-  const oscuro = estandar(0x1b2026, { roughness: 0.8 })
-  caja(
-    2,
-    0.03,
-    0.95,
-    estandar(0x8d959c, { roughness: 0.42, metalness: 0.85 }),
-    0,
-    -0.015,
-    0,
-    E,
-  )
-  caja(
-    2.02,
-    0.035,
-    0.97,
-    estandar(0x2a333c, { roughness: 0.5, metalness: 0.5 }),
-    0,
-    -0.047,
-    0,
-    E,
-  )
-  cajaR(1.94, 0.64, 0.89, base, 0, -0.385, 0, E, 0.012)
-  caja(1.84, 0.075, 0.79, oscuro, 0, -0.742, 0, E)
-  for (const x of [-0.85, 0, 0.85]) {
-    for (const z of [-0.36, 0.36]) {
-      cil(0.035, 0.02, m.acero, x, -0.79, z, 'y', E, 16)
-      cil(0.012, 0.03, m.acero, x, -0.775, z, 'y', E, 8)
-    }
-  }
-  // puertas de servicio al frente; la primera lleva rejilla
-  for (let i = 0; i < 3; i++) {
-    const x = -0.63 + i * 0.63
-    caja(0.6, 0.56, 0.006, puerta, x, -0.385, 0.447, E)
-    caja(0.012, 0.1, 0.014, m.acero, x + 0.25, -0.36, 0.455, E)
-    if (i === 0) {
-      for (let k = 0; k < 8; k++)
-        caja(0.26, 0.008, 0.004, oscuro, x - 0.1, -0.5 - k * 0.02, 0.451, E)
-    }
-  }
-  const rotulo = letrero(0.3, 0.075, [256, 64], (g) => {
-    g.fillStyle = '#e0b21a'
-    g.fillRect(0, 0, 256, 64)
-    g.fillStyle = '#15181b'
-    g.font = '700 26px Arial'
-    g.textAlign = 'center'
-    g.fillText('LÍNEA 3', 128, 28)
-    g.font = '600 16px Arial'
-    g.fillText('MARCADO Y TRAZABILIDAD', 128, 52)
-  })
-  rotulo.position.set(0, -0.14, 0.4515)
-  E.add(rotulo)
-  // canto de seguridad y cubrecables hacia el gabinete
-  for (const x of [-1, 1]) caja(0.012, 0.03, 0.95, m.amarillo, x, -0.015, 0, E)
-  caja(0.9, 0.06, 0.1, estandar(0xe0b21a), -0.9, -0.77, -0.75, E).rotation.y =
-    0.6
 }
 
 // Guia por gravedad: plana bajo el almacen y luego inclinada hasta el deposito.
@@ -955,83 +895,127 @@ function tender(barra: THREE.Mesh, a: [number, number], b: [number, number]) {
   barra.rotation.z = -Math.atan2(dx, dy)
 }
 
-// Tarima de embarque sobre una mesa elevadora de tijera: ahí el surtidor acomoda los
-// contenedores llenos y tapados, en dos capas de seis. La plataforma sube o baja con
-// subir(alto). Cada lugar tiene los dos números de parte y se ve el que toque.
+// Tarima de embarque sobre una mesa elevadora de tijera (en metros del mundo): ahí el
+// surtidor acomoda los contenedores llenos y tapados, en tres capas de cuatro. La
+// plataforma sube o baja con subir(alto). Cada lugar tiene los dos números de parte y se
+// ve el que toque.
 function tarima(escena: THREE.Scene, m: Materiales) {
   const T = new THREE.Group()
   T.position.set(TARIMA.x, 0, TARIMA.z)
   escena.add(T)
-  const ANCHO = 0.58
-  const FONDO = 0.44
-  const LARGO_TIJERA = 0.64
+  const ANCHO = TARIMA.largo + 0.06
+  const FONDO = TARIMA.fondo + 0.06
+  const LARGO_TIJERA = 0.75
 
   // bastidor en el piso, unidad hidráulica y pedal
   const bastidor = estandar(0x2b3138, { roughness: 0.6, metalness: 0.3 })
   for (const lado of [-1, 1]) {
-    caja(ANCHO, 0.04, 0.04, bastidor, 0, 0.02, lado * (FONDO / 2 - 0.02), T)
-    caja(0.04, 0.04, FONDO, bastidor, lado * (ANCHO / 2 - 0.02), 0.02, 0, T)
+    caja(ANCHO, 0.05, 0.05, bastidor, 0, 0.025, lado * (FONDO / 2 - 0.025), T)
+    caja(0.05, 0.05, FONDO, bastidor, lado * (ANCHO / 2 - 0.025), 0.025, 0, T)
   }
-  cajaR(0.11, 0.1, 0.12, m.azulMotor, ANCHO / 2 + 0.07, 0.05, -0.1, T, 0.01)
-  caja(0.08, 0.02, 0.06, m.goma, ANCHO / 2 + 0.07, 0.01, 0.07, T)
+  cajaR(0.16, 0.14, 0.18, m.azulMotor, ANCHO / 2 + 0.11, 0.07, -0.12, T, 0.012)
+  caja(0.12, 0.025, 0.08, m.goma, ANCHO / 2 + 0.1, 0.0125, 0.12, T)
 
-  // plataforma con su orilla de seguridad, y la tarima de madera encima
+  // plataforma con su orilla de seguridad, y la media tarima de madera encima
   const plataforma = new THREE.Group()
   T.add(plataforma)
-  caja(ANCHO, 0.035, FONDO, m.amarillo, 0, -0.0175, 0, plataforma)
-  for (let i = 0; i < 6; i++)
+  caja(ANCHO, 0.04, FONDO, m.amarillo, 0, -0.02, 0, plataforma)
+  for (let i = 0; i < 8; i++)
     caja(
-      0.045,
-      0.036,
+      0.055,
+      0.041,
       0.004,
       m.negro,
-      -ANCHO / 2 + 0.045 + i * 0.098,
-      -0.0175,
+      -ANCHO / 2 + 0.05 + i * 0.109,
+      -0.02,
       -FONDO / 2 - 0.001,
       plataforma,
     )
-  for (const z of [-0.17, 0, 0.17])
-    caja(0.52, 0.05, 0.06, m.madera, 0, 0.025, z, plataforma)
+  const { largo, fondo } = TARIMA
+  for (const z of [-1, 0, 1]) {
+    // tablas de abajo, tacos y travesaños
+    caja(
+      largo,
+      0.022,
+      0.1,
+      m.madera,
+      0,
+      0.011,
+      z * (fondo / 2 - 0.05),
+      plataforma,
+    )
+    for (const x of [-1, 0, 1])
+      caja(
+        0.1,
+        0.078,
+        0.1,
+        m.madera,
+        x * (largo / 2 - 0.05),
+        0.061,
+        z * (fondo / 2 - 0.05),
+        plataforma,
+      )
+  }
+  for (const x of [-1, 0, 1])
+    caja(
+      0.1,
+      0.022,
+      fondo,
+      m.madera,
+      x * (largo / 2 - 0.05),
+      0.111,
+      0,
+      plataforma,
+    )
   for (let i = 0; i < 5; i++)
-    caja(0.09, 0.015, 0.4, m.madera, -0.21 + i * 0.105, 0.0575, 0, plataforma)
+    caja(
+      largo,
+      0.022,
+      0.1,
+      m.madera,
+      0,
+      0.133,
+      -fondo / 2 + 0.05 + i * 0.125,
+      plataforma,
+    )
 
   // tijeras: dos brazos cruzados por lado, con su eje al centro, y el cilindro que las abre
-  const unidad = new THREE.BoxGeometry(0.028, 1, 0.014)
+  const unidad = new THREE.BoxGeometry(0.04, 1, 0.02)
   const tijeras = [-1, 1].flatMap((lado) =>
     [-1, 1].map((signo) => {
       const brazo = new THREE.Mesh(unidad, m.amarillo)
       brazo.castShadow = true
-      brazo.position.z = lado * (FONDO / 2 - 0.06)
+      brazo.position.z = lado * (FONDO / 2 - 0.07)
       T.add(brazo)
       return { brazo, signo }
     }),
   )
-  const eje = cil(0.012, FONDO - 0.09, m.acero, 0, 0, 0, 'z', T, 12)
+  const eje = cil(0.016, FONDO - 0.11, m.acero, 0, 0, 0, 'z', T, 12)
   const camisa = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.022, 0.022, 1, 14),
+    new THREE.CylinderGeometry(0.032, 0.032, 1, 14),
     m.viga,
   )
   const vastago = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.009, 0.009, 1, 10),
+    new THREE.CylinderGeometry(0.013, 0.013, 1, 10),
     m.cromo,
   )
   T.add(camisa, vastago)
 
   function subir(alto: number) {
     plataforma.position.y = alto
-    const abajo = 0.055
-    const arriba = alto - 0.047
+    const abajo = 0.07
+    const arriba = alto - 0.055
     const cruce = (abajo + arriba) / 2
     const media =
       Math.sqrt(Math.max(0.01, LARGO_TIJERA ** 2 - (arriba - abajo) ** 2)) / 2
     for (const { brazo, signo } of tijeras)
       tender(brazo, [-signo * media, abajo], [signo * media, arriba])
     eje.position.y = cruce
-    const base: [number, number] = [-0.17, 0.05]
-    const punta: [number, number] = [0.02, cruce - 0.015]
+    const base: [number, number] = [-0.25, 0.06]
+    const punta: [number, number] = [0.03, cruce - 0.02]
     tender(vastago, base, punta)
-    const largo = Math.hypot(punta[0] - base[0], punta[1] - base[1])
-    const k = Math.min(1, 0.2 / largo)
+    const largoCilindro = Math.hypot(punta[0] - base[0], punta[1] - base[1])
+    const k = Math.min(1, 0.26 / largoCilindro)
     tender(camisa, base, [
       base[0] + (punta[0] - base[0]) * k,
       base[1] + (punta[1] - base[1]) * k,
@@ -1039,6 +1023,7 @@ function tarima(escena: THREE.Scene, m: Materiales) {
   }
   subir(TARIMA.alto)
 
+  // los contenedores, con el lado largo de frente (como los deja el surtidor)
   const lugares = []
   for (let i = 0; i < CAJAS_POR_TARIMA; i++) {
     const { x, y, z } = lugarEnTarima(i)
@@ -1046,6 +1031,8 @@ function tarima(escena: THREE.Scene, m: Materiales) {
       TIPO_CAJA.map((tipo) => {
         const g = kltSencillo(tipo)
         g.position.set(x, y, z)
+        g.rotation.y = Math.PI / 2
+        g.scale.setScalar(ESCALA)
         g.visible = false
         plataforma.add(g)
         return [tipo, g]
@@ -1057,7 +1044,6 @@ function tarima(escena: THREE.Scene, m: Materiales) {
 }
 
 export function construirCelda(escena: THREE.Scene, E: Grupo, m: Materiales) {
-  bancada(E, m)
   guia(E, m)
   deposito(E, m)
   const pist = pistones(E, m)

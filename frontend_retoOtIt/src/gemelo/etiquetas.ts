@@ -2,9 +2,14 @@
 // entre ellas ni quedar debajo de los paneles de la página.
 import * as THREE from 'three'
 import i18n from '../idioma/i18n'
+import { GABINETE } from './nave'
+import { TORRETA_MUNDO, ZONA_CARGA } from './maquina'
 import {
-  ALTURA_MESA,
   GUIA_X0,
+  mesaAMundo,
+  PEDESTAL,
+  PLACA,
+  TARIMA,
   X_ALMACEN,
   X_IDENTIFICACION,
   X_MARCADO,
@@ -50,12 +55,16 @@ export type ClaveEtiqueta =
   | 'si3'
   | 'pinza'
   | 'lector'
+  | 'resguardo'
+  | 'cortina'
 
 type Definicion = {
   clave: ClaveEtiqueta // el texto está en los diccionarios de idioma (gemelo.escena.etiquetas)
   punto: P3 | (() => P3)
   senal?: SenalDigital // se resalta cuando la señal esta encendida
   detalle?: boolean // solo se ve con la camara cerca
+  mundo?: boolean // el punto está en metros del mundo, no en coordenadas de la mesa
+  enResguardo?: boolean // solo se ve cuando el resguardo de la máquina está a la vista
 }
 
 // [izquierda, arriba, derecha, abajo] en pixeles de la vista
@@ -117,12 +126,36 @@ function definiciones(planta: Planta): Definicion[] {
     { clave: 'carriles', punto: [0.86, 0.2, -0.05] },
     { clave: 'banda', punto: [0.6, 0.08, 0.3] },
     { clave: 'cajas', punto: [0.96, 0.13, 0.43] },
-    { clave: 'tarima', punto: [1.42, 0.08, 0.94] },
+    {
+      clave: 'tarima',
+      punto: [TARIMA.x, TARIMA.alto + 0.45, TARIMA.z],
+      mundo: true,
+    },
     { clave: 'plc', punto: [-0.66, 0.34, -0.33] },
     { clave: 'electrovalvulas', punto: [-0.18, 0.21, -0.4] },
-    { clave: 'torreta', punto: [-0.93, 0.55, -0.41] },
-    { clave: 'gabinete', punto: [-1.62, 1.25, -0.77] },
-    { clave: 'pantalla', punto: [-1.5, 0.62, 0.82] },
+    { clave: 'torreta', punto: TORRETA_MUNDO, mundo: true },
+    {
+      clave: 'gabinete',
+      punto: [GABINETE.x, 2.05, GABINETE.z + 0.21],
+      mundo: true,
+    },
+    {
+      clave: 'pantalla',
+      punto: [PEDESTAL.x, 1.42, PEDESTAL.z],
+      mundo: true,
+    },
+    {
+      clave: 'resguardo',
+      punto: [0.95, 1.95, PLACA.z + 0.03],
+      mundo: true,
+      enResguardo: true,
+    },
+    {
+      clave: 'cortina',
+      punto: [PLACA.x + 0.06, 1.2, ZONA_CARGA.z1 - 0.04],
+      mundo: true,
+      enResguardo: true,
+    },
     // las de detalle van al final: las principales escogen lugar primero
     {
       clave: 'ls1',
@@ -239,6 +272,7 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
   function pintar(
     camara: THREE.Camera,
     lejos: boolean,
+    conResguardo: boolean,
     ancho: number,
     alto: number,
     senales: Senales,
@@ -247,7 +281,7 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
     const ocupado = obstaculos.slice()
     for (const e of etiquetas) {
       const punto = typeof e.punto === 'function' ? e.punto() : e.punto
-      e.posicion.set(punto[0], punto[1] + ALTURA_MESA, punto[2])
+      e.posicion.set(...(e.mundo ? punto : mesaAMundo(punto)))
       proyectado.copy(e.posicion).project(camara)
       const x = ((proyectado.x + 1) / 2) * ancho
       const y = ((1 - proyectado.y) / 2) * alto
@@ -255,7 +289,8 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
         proyectado.z < 1 &&
         Math.abs(proyectado.x) < 1 &&
         Math.abs(proyectado.y) < 1 &&
-        !(e.detalle && lejos)
+        !(e.detalle && lejos) &&
+        !(e.enResguardo && !conResguardo)
 
       let lugar: Rect | null = null
       if (enVista) {

@@ -3,7 +3,25 @@
 
 export type P3 = [number, number, number]
 
-export const ALTURA_MESA = 0.8
+// El mecanismo (todo lo que está en coordenadas de la mesa) va sobre la placa de una
+// máquina industrial, a ALTURA_MESA del piso, y se dibuja ESCALA veces más grande que las
+// medidas de la celda: así las piezas y los contenedores quedan de tamaño real (un KLT de
+// 300 × 200 mm). Lo que está fuera de la máquina (personas, tarima, nave) va en metros
+// del mundo.
+export const ESCALA = 1.7
+export const ALTURA_MESA = 0.86
+export const mesaAMundo = ([x, y, z]: P3): P3 => [
+  x * ESCALA,
+  ALTURA_MESA + y * ESCALA,
+  z * ESCALA,
+]
+export const mundoAMesa = ([x, y, z]: P3): P3 => [
+  x / ESCALA,
+  (y - ALTURA_MESA) / ESCALA,
+  z / ESCALA,
+]
+// la placa de la máquina, en el mundo (la mesa mide 2 × 0.95 en sus coordenadas)
+export const PLACA = { x: ESCALA, z: 0.475 * ESCALA }
 
 // Ya no hay banda: la pieza baja sola por una guía inclinada y cae a un depósito,
 // de donde la toma la garra. La guía es plana bajo el almacén y luego tiene pendiente.
@@ -79,37 +97,49 @@ export const CAJA_Y = 0.005
 export const Y_PASO_CAJA = 0.115
 export const PIEZAS_POR_CAJA = 4
 
-// Tarima de embarque y el recorrido del surtidor que le lleva cada contenedor lleno.
-// x, z en metros, igual que la mesa. La tarima va sobre una mesa elevadora de tijera para
-// cargarla sin agacharse: 'alto' es su plataforma con la tarima vacía; al completar la
-// primera capa baja lo de una capa, así siempre se carga a la misma altura.
-export const TARIMA = { x: 1.42, z: 0.94, alto: 0.68 }
+// Contenedor KLT 3215: 300 × 200 × 147 mm (en el mundo). En la mesa va con su lado
+// largo a lo largo de z.
+export const KLT_MUNDO = { largo: 0.3, ancho: 0.2, alto: 0.147 }
+
+// Tarima de embarque y el recorrido del surtidor que le lleva cada contenedor lleno, en
+// metros del mundo. Es una media tarima (800 × 600) sobre una mesa elevadora de tijera:
+// 'alto' es su plataforma con la tarima vacía; al completar cada capa baja lo de una
+// capa, así siempre se carga a la misma altura, sin agacharse.
+export const TARIMA = { x: 2.85, z: 1.05, alto: 0.71, largo: 0.8, fondo: 0.6 }
 export const CAJAS_POR_TARIMA = 12
-const POR_CAPA = 6
-const ALTO_CAPA = 0.095
-const ALTO_TARIMA_MADERA = 0.065
+const POR_CAPA = 4
+const ALTO_CAPA = KLT_MUNDO.alto + 0.004
+const ALTO_TARIMA_MADERA = 0.144
 
 // Dónde va el contenedor n en la tarima, respecto a la plataforma (y = 0 es su cubierta):
-// 2 filas de 3 por capa, primero la fila del fondo para no estirarse sobre las ya puestas.
+// 2 filas de 2 por capa, con el lado largo de frente; primero la fila del fondo para no
+// estirarse sobre las ya puestas.
 export function lugarEnTarima(n: number) {
   const k = n % POR_CAPA
   return {
-    x: -0.17 + (k % 3) * 0.17,
+    x: k % 2 ? 0.165 : -0.165,
     y: ALTO_TARIMA_MADERA + Math.floor(n / POR_CAPA) * ALTO_CAPA,
-    z: k < 3 ? 0.09 : -0.09,
+    z: k < 2 ? 0.105 : -0.105,
   }
 }
 
 // Altura de la plataforma con n contenedores encima.
 export const alturaPlataforma = (n: number) =>
-  TARIMA.alto - Math.min(1, Math.floor(n / POR_CAPA)) * ALTO_CAPA
+  TARIMA.alto -
+  Math.min(CAJAS_POR_TARIMA / POR_CAPA - 1, Math.floor(n / POR_CAPA)) *
+    ALTO_CAPA
 
 export const SURTIDOR = {
-  casa: { x: 1.3, z: -0.12 }, // donde espera, junto a los contenedores vacíos
-  tomarX: 1.17, // junto a la orilla de la mesa, frente a cada contenedor
-  dejarZ: TARIMA.z - 0.38, // frente a la mesa elevadora, a la altura de cada columna
-  velocidad: 0.6, // m/s
+  casa: { x: 2.35, z: -0.4 }, // donde espera, junto a los contenedores vacíos
+  tomarX: PLACA.x + 0.17, // afuera de la máquina, frente a cada contenedor
+  dejarZ: TARIMA.z - TARIMA.fondo / 2 - 0.2, // frente a la mesa elevadora
+  velocidad: 0.75, // m/s
 }
+
+// Pantalla del operador (en su pedestal, al frente y a la izquierda de la máquina) y dónde
+// se para él, en metros del mundo.
+export const PEDESTAL = { x: -2.3, z: 1.45 }
+export const OPERADOR = { x: PEDESTAL.x + 0.23, z: PEDESTAL.z + 0.4 }
 
 // los carriles llegan a guardar 16 piezas: con menos, el almacén se quedaría vacío
 export const TOTAL_PIEZAS = 28
