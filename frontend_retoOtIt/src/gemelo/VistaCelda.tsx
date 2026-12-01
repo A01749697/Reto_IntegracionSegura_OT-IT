@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { crearEscena, type Escena } from './escena'
 import type { Gemelo } from './gemelo'
+import type { ModoNavegacion } from './navegacion'
 import type { Vista } from './vistas'
 
 type Props = {
   gemelo: Gemelo
   vista: Vista
+  navegacion: ModoNavegacion
   conEtiquetas: boolean
   obstaculos: () => DOMRect[]
   alRefrescar: () => void
@@ -28,6 +30,7 @@ function hayWebGL(): boolean {
 export default function VistaCelda({
   gemelo,
   vista,
+  navegacion,
   conEtiquetas,
   obstaculos,
   alRefrescar,
@@ -65,6 +68,10 @@ export default function VistaCelda({
   useEffect(() => {
     escena.current?.mostrarEtiquetas(conEtiquetas)
   }, [conEtiquetas])
+
+  useEffect(() => {
+    escena.current?.ponerNavegacion(navegacion)
+  }, [navegacion])
 
   if (sinWebGL) {
     return (

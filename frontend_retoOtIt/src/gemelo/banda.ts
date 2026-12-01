@@ -1,6 +1,7 @@
 // Banda de salida y estación de empaque (solo el dibujo; el movimiento está en planta.ts).
-// Los carriles sueltan sus piezas a la banda; al final, un desviador manda cada una a la
-// caja de su material, que está sobre una mesa de acero inoxidable.
+// Los carriles sueltan sus piezas a la banda; al final hay un tope donde espera cada pieza
+// a que la tome el pick & place, que la deja en el contenedor de su número de parte (sobre
+// una mesa de acero inoxidable).
 import * as THREE from 'three'
 import { BANDA, CAJAS } from './medidas'
 import {
@@ -95,23 +96,44 @@ export function construirBanda(E: Grupo, m: Materiales) {
     E,
   )
 
-  // desviador: una paleta que gira hacia la caja que le toca a la pieza
-  const desviador = new THREE.Group()
-  desviador.position.set(BANDA.x1 + 0.02, y + 0.012, BANDA.z)
-  E.add(desviador)
+  // tope del final: una barra sobre la banda, sujeta a los dos lados del marco, y el
+  // sensor que ve la pieza que espera
+  const xTope = BANDA.x1 + 0.0265
+  caja(0.005, 0.03, BANDA.ancho + 0.024, m.aluOsc, xTope, y + 0.018, BANDA.z, E)
   caja(
-    0.07,
-    0.022,
-    0.006,
-    estandar(0xe0462d, { roughness: 0.5 }),
-    0.035,
-    0,
-    0,
-    desviador,
+    0.003,
+    0.02,
+    BANDA.ancho - 0.01,
+    m.goma,
+    xTope - 0.004,
+    y + 0.016,
+    BANDA.z,
+    E,
   )
-  cajaR(0.03, 0.035, 0.03, m.aluOsc, 0, 0.006, 0, desviador, 0.004)
+  for (const lado of [-1, 1])
+    caja(
+      0.02,
+      0.05,
+      0.006,
+      m.aluOsc,
+      xTope - 0.006,
+      y + 0.006,
+      BANDA.z + lado * (BANDA.ancho / 2 + 0.012),
+      E,
+    )
+  cajaR(
+    0.018,
+    0.014,
+    0.012,
+    m.negro,
+    BANDA.x1 - 0.004,
+    y + 0.03,
+    BANDA.z - BANDA.ancho / 2 - 0.016,
+    E,
+    0.002,
+  )
 
-  return { costillas, desviador, largo }
+  return { costillas, largo }
 }
 
 export type Banda = ReturnType<typeof construirBanda>

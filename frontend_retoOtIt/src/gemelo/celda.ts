@@ -21,6 +21,7 @@ import {
   alturaCarril,
   CAJAS_POR_TARIMA,
   CARRERA,
+  CARRILES,
   ESCALA,
   GUIA_X0,
   GUIA_X1,
@@ -34,6 +35,7 @@ import {
   X_MARCADO,
   X_TOMA,
   X_TOPE,
+  MANIPULADOR,
   Y_DEPOSITO,
   Y_GUIA,
   Y_PIEZA,
@@ -43,7 +45,7 @@ import {
   Z_LINEA,
   Z_PORTICO,
 } from './medidas'
-import type { Tipo } from './planta'
+import type { Carril, Manipulador, Tipo } from './planta'
 
 type Grupo = THREE.Group
 
@@ -872,6 +874,108 @@ function rampa(E: Grupo, m: Materiales) {
   }
   rotulo('AL-4417', 0.6025)
   rotulo('PA-2208', 0.7725)
+
+  // Tope de escape al final de cada canaleta: una cuchilla que sale del piso por una
+  // ranura, con su cilindro abajo de la rampa. acomodar() la sube o la baja.
+  const s = (RAMPA.tope - 0.0125) / Math.cos(angulo)
+  const cuchillas = CARRILES.map((x) => {
+    const lx = x - 0.6875
+    caja(0.056, 0.0006, 0.007, m.negro, lx, 0.0023, s, g)
+    cajaR(0.034, 0.03, 0.026, m.aluOsc, lx, -0.019, s, g, 0.003)
+    cil(0.004, 0.012, m.azul, lx + 0.012, -0.03, s + 0.012, 'z', g, 10)
+    return caja(0.05, 0.024, 0.004, m.acero, lx, CUCHILLA.arriba, s, g)
+  })
+  return {
+    acomodar(carriles: Carril[]) {
+      cuchillas.forEach((cuchilla, i) => {
+        cuchilla.position.y =
+          CUCHILLA.arriba - carriles[i].compuerta * CUCHILLA.carrera
+      })
+    },
+  }
+}
+
+// la cuchilla del tope: arriba asoma 22 mm sobre el piso de la canaleta; abajo queda oculta
+const CUCHILLA = { arriba: 0.014, carrera: 0.03 }
+
+// Pick & place del empaque, sobre los contenedores: viga en z con su carro, corredera en x,
+// cilindro vertical y pinza de dos dedos. acomodar() lo pone donde dice la planta.
+function pickAndPlace(E: Grupo, m: Materiales) {
+  const { xViga, viga, zViga, casa } = MANIPULADOR
+  for (const z of zViga) {
+    caja(0.024, viga, 0.024, m.perfilV, xViga, viga / 2, z, E)
+    caja(0.05, 0.005, 0.05, m.aluOsc, xViga, 0.0025, z, E)
+  }
+  const largo = zViga[1] - zViga[0] + 0.024
+  caja(
+    0.034,
+    0.034,
+    largo,
+    m.perfil,
+    xViga,
+    viga + 0.017,
+    (zViga[0] + zViga[1]) / 2,
+    E,
+  )
+  // cadena portacables sobre la viga
+  caja(
+    0.02,
+    0.012,
+    largo - 0.04,
+    m.negro,
+    xViga + 0.004,
+    viga + 0.04,
+    (zViga[0] + zViga[1]) / 2,
+    E,
+  )
+
+  const carro = new THREE.Group()
+  carro.position.set(xViga, viga, casa.z)
+  E.add(carro)
+  cajaR(0.026, 0.05, 0.06, m.azulMotor, -0.029, 0.017, 0, carro, 0.004)
+  // brazo en x por debajo del carro
+  caja(0.19, 0.022, 0.03, m.perfil, 0.9075 - xViga, -0.012, 0, carro)
+
+  const corredera = new THREE.Group()
+  corredera.position.set(casa.x - xViga, -0.024, 0)
+  carro.add(corredera)
+  cajaR(0.038, 0.022, 0.042, m.aluOsc, 0, -0.011, 0, corredera, 0.003)
+  cil(0.012, 0.09, m.alu, 0, -0.067, 0, 'y', corredera, 18)
+  for (const y of [-0.026, -0.108])
+    cil(0.0135, 0.01, m.negro, 0, y, 0, 'y', corredera, 18)
+  cil(0.003, 0.012, m.azul, 0.014, -0.04, 0, 'x', corredera, 8)
+  const vastago = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0045, 0.0045, 1, 12),
+    m.cromo,
+  )
+  vastago.castShadow = true
+  corredera.add(vastago)
+
+  const pinza = new THREE.Group()
+  corredera.add(pinza)
+  cajaR(0.034, 0.02, 0.032, m.negro, 0, 0, 0, pinza, 0.003)
+  const dedos = [-1, 1].map((lado) => ({
+    lado,
+    dedo: caja(0.016, 0.034, 0.005, m.acero, 0, -0.027, lado * 0.0345, pinza),
+  }))
+
+  // alturas (en la mesa) de la corredera y del fondo del cilindro
+  const yCorredera = viga - 0.024
+  const fondoCilindro = -0.112
+  return {
+    acomodar(mp: Manipulador) {
+      carro.position.z = mp.z
+      corredera.position.x = mp.x - xViga
+      // el centro de la pinza queda 38 mm arriba del centro de la pieza
+      const yPinza = mp.y + 0.038 - yCorredera
+      pinza.position.y = yPinza
+      const largoVastago = Math.max(0.001, fondoCilindro - (yPinza + 0.01))
+      vastago.scale.y = largoVastago
+      vastago.position.y = fondoCilindro - largoVastago / 2
+      for (const { dedo, lado } of dedos)
+        dedo.position.z = lado * (0.0265 + (1 - mp.pinza) * 0.008)
+    },
+  }
 }
 
 const TIPO_CAJA: Tipo[] = ['al', 'pl'] // en el mismo orden que CAJAS
@@ -1050,8 +1154,10 @@ export function construirCelda(escena: THREE.Scene, E: Grupo, m: Materiales) {
   almacen(E, m)
   const focos = sensores(E, m)
   const { carro, banderas, acomodarCadena } = portico(E, m, pist.Z)
-  rampa(E, m)
+  const topes = rampa(E, m)
   return {
+    topes,
+    manipulador: pickAndPlace(E, m),
     pistones: pist,
     focos,
     carro,

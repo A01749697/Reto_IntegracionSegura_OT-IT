@@ -5,7 +5,11 @@ import i18n from '../idioma/i18n'
 import { GABINETE } from './nave'
 import { TORRETA_MUNDO, ZONA_CARGA } from './maquina'
 import {
+  alturaCarril,
+  CARRILES,
   GUIA_X0,
+  MANIPULADOR,
+  RAMPA,
   mesaAMundo,
   PEDESTAL,
   PLACA,
@@ -57,12 +61,15 @@ export type ClaveEtiqueta =
   | 'lector'
   | 'resguardo'
   | 'cortina'
+  | 'manipulador'
+  | 'escape'
 
 type Definicion = {
   clave: ClaveEtiqueta // el texto está en los diccionarios de idioma (gemelo.escena.etiquetas)
   punto: P3 | (() => P3)
   senal?: SenalDigital // se resalta cuando la señal esta encendida
-  detalle?: boolean // solo se ve con la camara cerca
+  // de detalle: solo con la cámara cerca, y si está cerca de lo que se está viendo
+  detalle?: boolean
   mundo?: boolean // el punto está en metros del mundo, no en coordenadas de la mesa
   enResguardo?: boolean // solo se ve cuando el resguardo de la máquina está a la vista
 }
@@ -91,6 +98,10 @@ const LUGARES = [
   [-1, 74],
 ]
 
+// De las de detalle se ven las más cercanas a lo que se está viendo (a menos de RADIO).
+const RADIO_DETALLE = 0.7
+const MAXIMO_DETALLE = 6
+
 const seEnciman = (a: Rect, b: Rect) =>
   a[0] < b[2] + 5 && a[2] > b[0] - 5 && a[1] < b[3] + 4 && a[3] > b[1] - 4
 
@@ -102,11 +113,13 @@ function definiciones(planta: Planta): Definicion[] {
     { clave: 'almacen', punto: [X_ALMACEN, Y_GUIA + 0.43, Z_LINEA] },
     {
       clave: 'alimentador',
+      detalle: true,
       punto: [-0.86, Y_PIEZA + 0.07, Z_LINEA],
       senal: 'yA',
     },
     {
       clave: 'sensorPieza',
+      detalle: true,
       punto: [X_IDENTIFICACION, yI + 0.22, Z_LINEA],
       senal: 'sc1',
     },
@@ -116,26 +129,42 @@ function definiciones(planta: Planta): Definicion[] {
       punto: [X_MARCADO + 0.075, yM + 0.12, Z_LINEA + 0.075],
       detalle: true,
     },
-    { clave: 'guia', punto: [GUIA_X0 + 0.42, yI - 0.03, Z_LINEA + 0.06] },
+    {
+      clave: 'guia',
+      detalle: true,
+      punto: [GUIA_X0 + 0.42, yI - 0.03, Z_LINEA + 0.06],
+    },
     {
       clave: 'deposito',
+      detalle: true,
       punto: [X_TOMA, Y_PIEZA_TOMA + 0.05, Z_LINEA + 0.05],
       senal: 'ls4',
     },
     { clave: 'portico', punto: [0.93, 0.66, Z_PORTICO] },
-    { clave: 'carriles', punto: [0.86, 0.2, -0.05] },
-    { clave: 'banda', punto: [0.6, 0.08, 0.3] },
+    { clave: 'carriles', detalle: true, punto: [0.86, 0.2, -0.05] },
+    { clave: 'banda', detalle: true, punto: [0.6, 0.08, 0.3] },
     { clave: 'cajas', punto: [0.96, 0.13, 0.43] },
+    {
+      clave: 'manipulador',
+      detalle: true,
+      punto: [MANIPULADOR.xViga - 0.02, MANIPULADOR.viga + 0.04, 0.22],
+    },
+    {
+      clave: 'escape',
+      detalle: true,
+      punto: [CARRILES[1] + 0.04, alturaCarril(RAMPA.tope) + 0.03, RAMPA.tope],
+    },
     {
       clave: 'tarima',
       punto: [TARIMA.x, TARIMA.alto + 0.45, TARIMA.z],
       mundo: true,
     },
-    { clave: 'plc', punto: [-0.66, 0.34, -0.33] },
-    { clave: 'electrovalvulas', punto: [-0.18, 0.21, -0.4] },
+    { clave: 'plc', detalle: true, punto: [-0.66, 0.34, -0.33] },
+    { clave: 'electrovalvulas', detalle: true, punto: [-0.18, 0.21, -0.4] },
     { clave: 'torreta', punto: TORRETA_MUNDO, mundo: true },
     {
       clave: 'gabinete',
+      detalle: true,
       punto: [GABINETE.x, 2.05, GABINETE.z + 0.21],
       mundo: true,
     },
@@ -146,12 +175,14 @@ function definiciones(planta: Planta): Definicion[] {
     },
     {
       clave: 'resguardo',
+      detalle: true,
       punto: [0.95, 1.95, PLACA.z + 0.03],
       mundo: true,
       enResguardo: true,
     },
     {
       clave: 'cortina',
+      detalle: true,
       punto: [PLACA.x + 0.06, 1.2, ZONA_CARGA.z1 - 0.04],
       mundo: true,
       enResguardo: true,
@@ -272,6 +303,7 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
   function pintar(
     camara: THREE.Camera,
     lejos: boolean,
+    foco: THREE.Vector3,
     conResguardo: boolean,
     ancho: number,
     alto: number,
@@ -282,6 +314,19 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
     for (const e of etiquetas) {
       const punto = typeof e.punto === 'function' ? e.punto() : e.punto
       e.posicion.set(...(e.mundo ? punto : mesaAMundo(punto)))
+    }
+    const detalles = lejos
+      ? new Set()
+      : new Set(
+          etiquetas
+            .filter((e) => e.detalle)
+            .map((e) => ({ e, d: e.posicion.distanceTo(foco) }))
+            .filter(({ d }) => d < RADIO_DETALLE)
+            .sort((a, b) => a.d - b.d)
+            .slice(0, MAXIMO_DETALLE)
+            .map(({ e }) => e),
+        )
+    for (const e of etiquetas) {
       proyectado.copy(e.posicion).project(camara)
       const x = ((proyectado.x + 1) / 2) * ancho
       const y = ((1 - proyectado.y) / 2) * alto
@@ -289,7 +334,7 @@ export function crearEtiquetas(capa: HTMLElement, planta: Planta) {
         proyectado.z < 1 &&
         Math.abs(proyectado.x) < 1 &&
         Math.abs(proyectado.y) < 1 &&
-        !(e.detalle && lejos) &&
+        (!e.detalle || detalles.has(e)) &&
         !(e.enResguardo && !conResguardo)
 
       let lugar: Rect | null = null

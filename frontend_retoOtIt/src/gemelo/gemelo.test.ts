@@ -10,7 +10,18 @@ import {
   recibirPasosReales,
   type Gemelo,
 } from './gemelo'
-import { lugarEnTarima, SURTIDOR, TARIMA, X_TOMA } from './medidas'
+import {
+  CAJA_Y,
+  CAJAS,
+  enFila,
+  lugarEnTarima,
+  MANIPULADOR,
+  PASO_EN_CARRIL,
+  SURTIDOR,
+  TARIMA,
+  X_TOMA,
+} from './medidas'
+import type { Pieza } from './planta'
 import { ESTADOS_TORRETA } from './nodos'
 
 // Avanza en cuadros de 50 ms, como lo haría la pantalla.
@@ -325,7 +336,9 @@ describe('gemelo en vivo', () => {
     expect(
       gemelo.planta.piezas.every(
         (p) =>
-          p.estado === 'almacen' || p.estado === 'caja' || p.estado === 'cae',
+          p.estado === 'almacen' ||
+          p.estado === 'caja' ||
+          p.estado === 'empaque',
       ),
     ).toBe(true)
     correr(gemelo, 5)
@@ -389,6 +402,110 @@ describe('torreta de tres luces', () => {
         gemelo.senales.torreAmarilla ||
         gemelo.senales.torreRoja,
     ).toBe(false)
+  })
+})
+
+describe('canaletas y pick & place', () => {
+  it('en la canaleta las piezas se recargan una en otra y la primera en el tope', () => {
+    const gemelo = crearGemelo('simulacion')
+    ponerVelocidad(gemelo, 4)
+    let revisadas = 0
+    for (let t = 0; t < 120; t += 0.05) {
+      avanzarGemelo(gemelo, 0.05)
+      gemelo.planta.carriles.forEach((carril, i) => {
+        const fila = gemelo.planta.piezas
+          .filter((p) => p.estado === 'carril' && p.carril === i)
+          .sort((a, b) => a.lugar - b.lugar)
+        if (fila.length < 4 || fila.some((p) => p.v !== 0)) return
+        // formadas (antes de empezar a soltar): el tope arriba, la de adelante recargada
+        // en él y las demás pegadas
+        if (!carril.soltando) expect(carril.compuerta).toBe(0)
+        expect(fila[0].z).toBeCloseTo(enFila(0), 6)
+        for (let k = 1; k < fila.length; k++)
+          expect(fila[k - 1].z - fila[k].z).toBeCloseTo(PASO_EN_CARRIL, 6)
+        revisadas++
+      })
+    }
+    expect(revisadas).toBeGreaterThan(0)
+    // miden 48 mm: pegadas, sin encimarse
+    expect(PASO_EN_CARRIL).toBeGreaterThanOrEqual(0.048)
+    expect(PASO_EN_CARRIL).toBeLessThan(0.05)
+  })
+
+  it('solo sale una pieza de la canaleta cuando el tope de escape está abajo', () => {
+    // a velocidad normal: cada cuadro es corto y se alcanza a ver el tope abajo
+    const gemelo = crearGemelo('simulacion')
+    const antes = new Map<Pieza, string>()
+    let salidas = 0
+    for (let t = 0; t < 240; t += 0.05) {
+      avanzarGemelo(gemelo, 0.05)
+      for (const p of gemelo.planta.piezas) {
+        if (antes.get(p) === 'carril' && p.estado === 'banda') {
+          expect(gemelo.planta.carriles[p.carril].compuerta).toBeGreaterThan(
+            0.9,
+          )
+          salidas++
+        }
+        antes.set(p, p.estado)
+      }
+    }
+    expect(salidas).toBeGreaterThanOrEqual(4)
+  })
+
+  it('el pick & place lleva cada pieza a su lugar del contenedor, sin repetir lugar', () => {
+    const gemelo = crearGemelo('simulacion')
+    ponerVelocidad(gemelo, 4)
+    const { manipulador, piezas } = gemelo.planta
+    const enPinza = new Set<Pieza>()
+    const antes = new Map<Pieza, string>()
+    let empacadas = 0
+    for (let t = 0; t < 150; t += 0.05) {
+      avanzarGemelo(gemelo, 0.05)
+      for (const p of piezas) {
+        if (p.estado === 'empaque') {
+          // va en la pinza
+          enPinza.add(p)
+          expect(manipulador.pieza).toBe(p)
+          expect([p.x, p.y, p.z]).toEqual([
+            manipulador.x,
+            manipulador.y,
+            manipulador.z,
+          ])
+        }
+        if (p.estado === 'caja' && antes.get(p) !== 'caja') {
+          // llegó por la pinza y quedó en su lugar
+          expect(enPinza.has(p)).toBe(true)
+          expect(p.x).toBeCloseTo(CAJAS[p.caja].x + p.destino[0], 6)
+          expect(p.y).toBeCloseTo(CAJA_Y + p.destino[1], 6)
+          expect(p.z).toBeCloseTo(CAJAS[p.caja].z + p.destino[2], 6)
+          empacadas++
+        }
+        antes.set(p, p.estado)
+      }
+      // en cada contenedor, un lugar por pieza
+      for (const indice of [0, 1]) {
+        const lugares = piezas
+          .filter(
+            (p) =>
+              p.caja === indice &&
+              (p.estado === 'caja' || p.estado === 'empaque'),
+          )
+          .map((p) => p.destino.join())
+        expect(new Set(lugares).size).toBe(lugares.length)
+      }
+    }
+    expect(empacadas).toBeGreaterThanOrEqual(8)
+  })
+
+  it('sin piezas que empacar, el pick & place espera arriba de la banda', () => {
+    const gemelo = crearGemelo('simulacion')
+    const { manipulador } = gemelo.planta
+    expect(manipulador.estado).toBe('espera')
+    expect(manipulador.x).toBe(MANIPULADOR.casa.x)
+    expect(manipulador.z).toBe(MANIPULADOR.casa.z)
+    expect(manipulador.y).toBe(MANIPULADOR.arriba)
+    correr(gemelo, 2)
+    expect(manipulador.estado).toBe('espera')
   })
 })
 

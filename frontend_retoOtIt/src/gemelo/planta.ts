@@ -16,7 +16,9 @@ import {
   GUIA_X0,
   GUIA_X1,
   PARADAS_CARRO,
-  PASO_EN_CARRIL,
+  enFila,
+  lugarEnCaja,
+  MANIPULADOR,
   PIEZAS_POR_CAJA,
   PIEZAS_POR_CARRIL,
   SOLTAR_CADA,
@@ -32,7 +34,7 @@ import {
   X_TOPE,
   Y_PIEZA,
   Y_PIEZA_TOMA,
-  Y_PASO_CAJA,
+  SOBRE_RAMPA,
   Y_PIEZA_BANDA,
   Y_PINZA_ARRIBA,
   yPiezaEn,
@@ -45,7 +47,14 @@ export type Tipo = 'al' | 'pl'
 
 export type Pieza = {
   tipo: Tipo
-  estado: 'almacen' | 'linea' | 'pinza' | 'carril' | 'banda' | 'cae' | 'caja'
+  estado:
+    | 'almacen'
+    | 'linea'
+    | 'pinza'
+    | 'carril'
+    | 'banda'
+    | 'empaque' // en la pinza del pick & place
+    | 'caja'
   fila: number // lugar en el almacen; 0 es la de abajo
   x: number
   y: number
@@ -98,13 +107,35 @@ export type Empacador = {
   pasos: number // distancia caminada, para mover las piernas
 }
 
-// Un carril de la rampa: las piezas se forman una tras otra contra la compuerta de abajo.
-// Cuando hay PIEZAS_POR_CARRIL, la compuerta las suelta a la banda de una en una.
+// Un carril de la rampa: las piezas bajan y se forman una tras otra contra el tope de
+// escape. Cuando hay PIEZAS_POR_CARRIL, el tope las suelta a la banda de una en una: baja,
+// pasa la de adelante y sube antes de que llegue la siguiente.
 export type Carril = {
   piezas: number
   lleno: number // segundos que lleva lleno y formado
   soltando: boolean
   t: number // segundos desde que soltó la última
+  abre: boolean // el tope de escape está bajando para soltar
+  compuerta: number // 0 = tope arriba (detiene), 1 = abajo (deja pasar)
+}
+
+// Pick & place del empaque: toma la pieza que llega al final de la banda, la sube, la lleva
+// sobre su lugar en el contenedor, la baja y la suelta; luego regresa a su casa.
+export type Manipulador = {
+  estado:
+    | 'espera'
+    | 'baja'
+    | 'toma'
+    | 'sube'
+    | 'lleva'
+    | 'deja'
+    | 'suelta'
+    | 'regresa'
+  x: number
+  y: number
+  z: number
+  pinza: number // 0 = abierta, 1 = cerrada
+  pieza: Pieza | null
 }
 
 export type Planta = {
@@ -120,7 +151,7 @@ export type Planta = {
   // en vivo el material de una pieza no se sabe hasta que lo cuenta el S7-1516
   enVivo: boolean
   ultimaSacada: Pieza | null // la pieza que está en proceso en los pistones
-  desvio: Tipo | null // a qué caja mandó el desviador la última pieza
+  manipulador: Manipulador
   empacador: Empacador
   consecutivo: number // última serie grabada
   trazas: Traza[] // las piezas marcadas más recientes, la más nueva primero
@@ -145,6 +176,15 @@ const ORDEN_INICIAL: Tipo[] = [
   'pl',
   'al',
 ]
+
+const carrilVacio = (): Carril => ({
+  piezas: 0,
+  lleno: 0,
+  soltando: false,
+  t: 0,
+  abre: false,
+  compuerta: 0,
+})
 
 export function hacia(valor: number, objetivo: number, paso: number): number {
   return valor < objetivo
@@ -190,13 +230,15 @@ export function crearPlanta(azar: () => number = Math.random): Planta {
     extension: { A: 0, B: 0, C: 0, Z: 0, T: 1 },
     carro: { x: X_TOMA, pinza: 0, lleva: null },
     piezas,
-    carriles: CARRILES.map(() => ({
-      piezas: 0,
-      lleno: 0,
-      soltando: false,
-      t: 0,
-    })),
-    desvio: null,
+    carriles: CARRILES.map(() => carrilVacio()),
+    manipulador: {
+      estado: 'espera',
+      x: MANIPULADOR.casa.x,
+      y: MANIPULADOR.arriba,
+      z: MANIPULADOR.casa.z,
+      pinza: 0,
+      pieza: null,
+    },
     empacador: {
       estado: 'espera',
       t: 0,
@@ -386,23 +428,35 @@ function moverCarriles(planta: Planta, dt: number) {
     carril.t += dt
     const abajo = suyas[0]
     if (!abajo) {
-      Object.assign(carril, { soltando: false, lleno: 0 })
+      if (carril.compuerta === 0)
+        Object.assign(carril, { soltando: false, lleno: 0 })
       return
     }
     const libre = !planta.piezas.some(
       (p) => p.estado === 'banda' && Math.abs(p.x - CARRILES[indice]) < 0.065,
     )
-    if (carril.t < SOLTAR_CADA || abajo.v !== 0 || !libre) return
+    if (carril.t >= SOLTAR_CADA && abajo.v === 0 && libre) carril.abre = true
+    if (!carril.abre || carril.compuerta < 1) return
+    // el tope ya bajó: pasa la de adelante y las demás se recorren hasta el tope
     abajo.estado = 'banda'
     abajo.vy = 0
     for (const p of suyas.slice(1)) p.lugar--
     carril.piezas--
     carril.t = 0
+    carril.abre = false
   })
 }
 
-// La banda lleva las piezas hasta el final; ahí el desviador manda cada una a la caja de su
-// material. Si la caja no está lista, la pieza espera y las de atrás se juntan.
+// El tope de escape de cada carril: baja para soltar y sube en cuanto pasa la pieza.
+function moverTopes(planta: Planta, dt: number) {
+  for (const carril of planta.carriles) {
+    const abierto = carril.abre || (carril.soltando && carril.t < 0.12)
+    carril.compuerta = hacia(carril.compuerta, abierto ? 1 : 0, dt / 0.06)
+  }
+}
+
+// La banda lleva las piezas hasta el tope del final; ahí las toma el pick & place. Si el
+// contenedor no está listo, la pieza espera y las de atrás se juntan.
 function moverEnBanda(planta: Planta, dt: number) {
   const enBanda = planta.piezas
     .filter((p) => p.estado === 'banda')
@@ -411,8 +465,8 @@ function moverEnBanda(planta: Planta, dt: number) {
   for (const p of enBanda) {
     if (p.z < RAMPA.z1) {
       // termina de salir del carril
-      p.z = Math.min(RAMPA.z1, p.z + 0.3 * dt)
-      p.y = alturaCarril(p.z) + 0.027
+      p.z = Math.min(RAMPA.z1, p.z + 0.45 * dt)
+      p.y = alturaCarril(p.z) + SOBRE_RAMPA
     } else {
       p.z = hacia(p.z, BANDA.z, dt * 0.4)
       p.vy -= 5 * dt
@@ -425,18 +479,105 @@ function moverEnBanda(planta: Planta, dt: number) {
       p.x = Math.min(p.x + BANDA.velocidad * dt, delante - 0.058, BANDA.x1)
     }
     delante = Math.min(delante, p.x)
-    if (!sobre || p.x < BANDA.x1 - 0.0005) continue
-    const indice = p.tipo === 'al' ? 0 : 1
-    const caja = planta.cajas[indice]
-    if (caja.estado !== 'llenando' || caja.piezas >= PIEZAS_POR_CAJA) continue
-    const lugar = caja.piezas++
-    p.caja = indice
-    p.estado = 'cae'
-    p.vy = 0
-    // 2 × 2 dentro del KLT (su lado largo va a lo largo de z)
-    p.destino = [lugar % 2 ? 0.027 : -0.027, 0.034, lugar < 2 ? -0.04 : 0.04]
-    planta.desvio = p.tipo
-    anotar(planta, p, { contenedor: planta.contenedores[indice] + 1 })
+  }
+}
+
+// La pieza que espera al final de la banda (si su contenedor la puede recibir).
+function porEmpacar(planta: Planta) {
+  return planta.piezas.find((p) => {
+    if (p.estado !== 'banda' || p.x < BANDA.x1 - 0.0005) return false
+    if (p.y > Y_PIEZA_BANDA + 0.001) return false
+    const caja = planta.cajas[p.tipo === 'al' ? 0 : 1]
+    return caja.estado === 'llenando' && caja.piezas < PIEZAS_POR_CAJA
+  })
+}
+
+function moverManipulador(planta: Planta, dt: number) {
+  const m = planta.manipulador
+  const { velocidad, vertical, arriba, casa } = MANIPULADOR
+  const p = m.pieza
+  const pinza = dt / MANIPULADOR.pinza
+  switch (m.estado) {
+    case 'espera': {
+      m.pinza = hacia(m.pinza, 0, pinza)
+      const lista = porEmpacar(planta)
+      if (lista) {
+        m.pieza = lista
+        m.estado = 'baja'
+      }
+      break
+    }
+    case 'baja':
+      if (!p || p.estado !== 'banda') {
+        m.estado = 'regresa'
+        m.pieza = null
+        break
+      }
+      m.y = hacia(m.y, Y_PIEZA_BANDA, vertical * dt)
+      if (m.y === Y_PIEZA_BANDA) m.estado = 'toma'
+      break
+    case 'toma': {
+      if (!p || p.estado !== 'banda') {
+        m.estado = 'regresa'
+        m.pieza = null
+        break
+      }
+      m.pinza = hacia(m.pinza, 1, pinza)
+      if (m.pinza < 1) break
+      // ya la tiene: le aparta su lugar en el contenedor
+      const indice = p.tipo === 'al' ? 0 : 1
+      const lugar = planta.cajas[indice].piezas++
+      p.caja = indice
+      p.destino = lugarEnCaja(lugar)
+      p.estado = 'empaque'
+      anotar(planta, p, { contenedor: planta.contenedores[indice] + 1 })
+      m.estado = 'sube'
+      break
+    }
+    case 'sube':
+      m.y = hacia(m.y, arriba, vertical * dt)
+      if (m.y === arriba) m.estado = 'lleva'
+      break
+    case 'lleva': {
+      if (!p) break
+      const x = CAJAS[p.caja].x + p.destino[0]
+      const z = CAJAS[p.caja].z + p.destino[2]
+      m.x = hacia(m.x, x, velocidad * dt)
+      m.z = hacia(m.z, z, velocidad * dt)
+      if (m.x === x && m.z === z) m.estado = 'deja'
+      break
+    }
+    case 'deja': {
+      if (!p) break
+      const y = CAJA_Y + p.destino[1]
+      m.y = hacia(m.y, y, vertical * dt)
+      if (m.y === y) m.estado = 'suelta'
+      break
+    }
+    case 'suelta':
+      m.pinza = hacia(m.pinza, 0, pinza)
+      if (m.pinza > 0) break
+      if (p) p.estado = 'caja'
+      m.pieza = null
+      m.estado = 'regresa'
+      break
+    case 'regresa':
+      m.pinza = hacia(m.pinza, 0, pinza)
+      if (m.y < arriba) {
+        m.y = hacia(m.y, arriba, vertical * dt)
+        break
+      }
+      m.x = hacia(m.x, casa.x, velocidad * dt)
+      m.z = hacia(m.z, casa.z, velocidad * dt)
+      if (m.x === casa.x && m.z === casa.z) m.estado = 'espera'
+      break
+  }
+  // la pieza va en la pinza
+  if (m.pieza?.estado === 'empaque') {
+    m.pieza.x = m.x
+    m.pieza.y = m.y
+    m.pieza.z = m.z
+    m.pieza.giro = 0
   }
 }
 
@@ -669,33 +810,21 @@ export function avanzarPlanta(planta: Planta, s: Senales, dt: number) {
     } else if (p.estado === 'carril') {
       p.v += 2.4 * dt
       p.z += p.v * dt
-      p.y = hacia(p.y, alturaCarril(p.z) + 0.027, dt * 0.6)
+      p.y = hacia(p.y, alturaCarril(p.z) + SOBRE_RAMPA, dt * 0.6)
       p.giro = hacia(p.giro, Math.atan(RAMPA.pendiente), dt * 5)
-      // se detiene formada detrás de las que ya están en el carril
-      const alto = RAMPA.z1 - 0.03 - p.lugar * PASO_EN_CARRIL
+      // se detiene recargada en la de adelante (o en el tope de escape)
+      const alto = enFila(p.lugar)
       if (p.z >= alto) {
         p.z = alto
         p.v = 0
       }
-    } else if (p.estado === 'cae') {
-      // el desviador la pasa por encima de la pared y la deja en su lugar dentro de la caja
-      const ox = CAJAS[p.caja].x + p.destino[0]
-      const oy = CAJA_Y + p.destino[1]
-      const oz = CAJAS[p.caja].z + p.destino[2]
-      const encima = Math.hypot(p.x - ox, p.z - oz) < 0.004
-      if (encima) {
-        p.vy -= 5 * dt
-        p.y = Math.max(oy, p.y + p.vy * dt)
-      } else p.y = hacia(p.y, Y_PASO_CAJA, dt * 0.5)
-      p.x = hacia(p.x, ox, dt * 0.45)
-      p.z = hacia(p.z, oz, dt * 0.45)
-      p.giro = hacia(p.giro, 0, dt * 6)
-      if (encima && p.y <= oy) p.estado = 'caja'
     }
   }
 
   moverCarriles(planta, dt)
+  moverTopes(planta, dt)
   moverEnBanda(planta, dt)
+  moverManipulador(planta, dt)
   moverCajas(planta, dt)
   moverEmpacador(planta, s, dt)
 
@@ -728,8 +857,13 @@ export function despejarLinea(planta: Planta) {
     if (['linea', 'pinza', 'carril', 'banda'].includes(p.estado))
       reciclar(planta, p)
   }
-  for (const carril of planta.carriles)
-    Object.assign(carril, { piezas: 0, lleno: 0, soltando: false, t: 0 })
+  for (const carril of planta.carriles) Object.assign(carril, carrilVacio())
+  // la que ya lleva en la pinza la termina de empacar; si iba por una, se regresa
+  const m = planta.manipulador
+  if (m.pieza && m.pieza.estado !== 'empaque') {
+    m.pieza = null
+    m.estado = 'regresa'
+  }
   planta.caida = 0
   planta.extension.T = 1
 }

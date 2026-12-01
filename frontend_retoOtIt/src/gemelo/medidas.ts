@@ -58,8 +58,9 @@ export const CARRILES = [0.56, 0.645, 0.73, 0.815] // 1-2 aluminio, 3-4 plastico
 // PIEZAS_POR_CARRIL y luego el otro: 4, 4, 4, 4.
 export const CARRILES_DE = { al: [0, 1], pl: [2, 3] } as const
 export const PIEZAS_POR_CARRIL = 4
-// distancia entre piezas formadas en un carril, sobre la rampa
-export const PASO_EN_CARRIL = 0.055
+// distancia entre piezas formadas en un carril: bajan por la rampa hasta recargarse una
+// en otra (miden 48 mm)
+export const PASO_EN_CARRIL = 0.0485
 export const PARADAS_CARRO = [X_TOMA, ...CARRILES] // 0 = toma
 export const Y_PINZA_ARRIBA = 0.37
 export const Z_PORTICO = -0.25
@@ -67,10 +68,23 @@ export const Z_PORTICO = -0.25
 // carreras de los cilindros (T es el tope del marcado)
 export const CARRERA = { A: 0.165, B: 0.05, C: 0.08, Z: 0.145, T: 0.035 }
 
-// rampa de carriles
-export const RAMPA = { z0: -0.125, y0: 0.21, z1: 0.15, pendiente: 0.09 / 0.275 }
+// Rampa de las canaletas. Al final de cada una hay un tope de escape (una cuchilla
+// neumática que sale del piso de la canaleta, en z = tope): ahí se recarga la fila. Para
+// soltar una pieza la cuchilla baja, pasa la de adelante y vuelve a subir.
+export const RAMPA = {
+  z0: -0.125,
+  y0: 0.21,
+  z1: 0.15,
+  pendiente: 0.09 / 0.275,
+  tope: 0.136,
+}
 export const alturaCarril = (z: number) =>
   RAMPA.y0 - (z - RAMPA.z0) * RAMPA.pendiente
+// del piso de la rampa al centro de una pieza apoyada en ella (va inclinada)
+export const SOBRE_RAMPA = 0.024 / Math.cos(Math.atan(RAMPA.pendiente)) + 0.0004
+// dónde queda el centro de la pieza n de la fila (0 = la que toca el tope)
+export const enFila = (lugar: number) =>
+  RAMPA.tope - 0.0265 - lugar * PASO_EN_CARRIL
 
 // Banda de salida: cuando un carril junta sus 4 piezas las suelta aquí, una por una, y la
 // banda las lleva a la estación de empaque al final de la mesa.
@@ -82,20 +96,39 @@ export const BANDA = {
   ancho: 0.085,
   velocidad: 0.16, // m/s
 }
-export const Y_PIEZA_BANDA = BANDA.y + 0.025
+export const Y_PIEZA_BANDA = BANDA.y + 0.0245
 // cada cuánto suelta un carril la siguiente pieza (s)
 export const SOLTAR_CADA = 0.5
 
-// Cajas de empaque a los lados del final de la banda: la 0 de aluminio, la 1 de plástico.
-// El desviador manda cada pieza a la de su material.
+// Contenedores a los lados del final de la banda: el 0 de aluminio, el 1 de polímero.
 export const CAJAS = [
   { x: 0.92, z: 0.1 },
   { x: 0.92, z: 0.37 },
 ] as const
 export const CAJA_Y = 0.005
-// altura a la que el desviador pasa la pieza por encima de la pared de la caja
-export const Y_PASO_CAJA = 0.115
 export const PIEZAS_POR_CAJA = 4
+// Lugar de cada pieza dentro del contenedor (respecto a su centro): 2 × 2, el lado largo
+// del KLT va a lo largo de z.
+export const lugarEnCaja = (lugar: number): P3 => [
+  lugar % 2 ? 0.027 : -0.027,
+  0.0335,
+  lugar < 2 ? -0.04 : 0.04,
+]
+
+// Pick & place del empaque: un eje en z (viga sobre los contenedores), una corredera en x
+// y un cilindro vertical con pinza. Toma cada pieza al final de la banda (su casa) y la
+// baja a su lugar en el contenedor. 'arriba' es la altura a la que la lleva (libra las
+// paredes del KLT y las canaletas); la viga va en x = xViga, a la altura 'viga'.
+export const MANIPULADOR = {
+  casa: { x: BANDA.x1, z: BANDA.z },
+  arriba: 0.17,
+  viga: 0.38,
+  xViga: 0.988,
+  zViga: [-0.03, 0.47] as const,
+  velocidad: 0.55, // m/s en x y z
+  vertical: 0.45, // m/s
+  pinza: 0.12, // s para abrir o cerrar
+}
 
 // Contenedor KLT 3215: 300 × 200 × 147 mm (en el mundo). En la mesa va con su lado
 // largo a lo largo de z.

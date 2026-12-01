@@ -46,6 +46,7 @@ import {
 import { NODOS_GARRA } from './garraReal'
 import { NUMERO_PARTE } from './medidas'
 import { NOMBRES_VISTAS, type Vista } from './vistas'
+import type { ModoNavegacion } from './navegacion'
 
 // three.js solo se descarga al abrir esta pantalla
 const VistaCelda = lazy(() => import('./VistaCelda'))
@@ -102,6 +103,7 @@ const GRUPOS: Grupo[] = [
 ]
 
 const MODOS: Modo[] = ['vivo', 'simulacion']
+const NAVEGACIONES: ModoNavegacion[] = ['orbita', 'recorrido']
 
 const ENLACES: Record<Enlace, string> = {
   conectando: 'border-linea text-suave',
@@ -474,6 +476,7 @@ export default function PaginaGemelo({
   })
   const [pasoQuieto, setPasoQuieto] = useState<PasoQuieto>(undefined)
   const [vista, setVista] = useState<Vista>('General')
+  const [navegacion, setNavegacion] = useState<ModoNavegacion>('orbita')
   const [conEtiquetas, setConEtiquetas] = useState(true)
   const [velocidad, setVelocidad] = useState(1)
   const [torretaSimulada, setTorretaSimulada] = useState<Torreta>('verde')
@@ -711,6 +714,7 @@ export default function PaginaGemelo({
               key={i18n.language}
               gemelo={gemelo}
               vista={vista}
+              navegacion={navegacion}
               conEtiquetas={conEtiquetas}
               obstaculos={obstaculos}
               alRefrescar={refrescar}
@@ -766,6 +770,24 @@ export default function PaginaGemelo({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <h2 className={SUBTITULO}>{t('gemelo.navegacion.titulo')}</h2>
+            <Segmentos
+              etiqueta={t('gemelo.navegacion.titulo')}
+              opciones={NAVEGACIONES.map((valor) => ({
+                valor,
+                texto: t(`gemelo.navegacion.${valor}`),
+              }))}
+              valor={navegacion}
+              alCambiar={setNavegacion}
+            />
+            <p className="mt-2 text-[11.5px] leading-snug text-suave">
+              {navegacion === 'orbita'
+                ? t('gemelo.navegacion.ayudaOrbita')
+                : t('gemelo.navegacion.ayudaRecorrido')}
+            </p>
           </div>
 
           <div>
@@ -833,13 +855,11 @@ export default function PaginaGemelo({
                   ? t('gemelo.valores.carril', { n: i.posX })
                   : t('gemelo.valores.deposito'),
               ],
-              [t('gemelo.valores.posicionCarro'), `${Math.round(i.posMm)} mm`],
               [t('gemelo.valores.piezasAl'), String(i.piezasAl)],
               [t('gemelo.valores.piezasPl'), String(i.piezasPl)],
               [t('gemelo.valores.cajasAl'), String(i.cajasAl)],
               [t('gemelo.valores.cajasPl'), String(i.cajasPl)],
               [t('gemelo.valores.ultimoCiclo'), `${i.tCiclo.toFixed(1)} s`],
-              [t('gemelo.valores.presion'), `${i.presion.toFixed(2)} bar`],
             ]}
           />
           <Trazabilidad i={i} />
