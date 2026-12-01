@@ -228,21 +228,81 @@ describe('gemelo en vivo', () => {
   const enAlmacen = (gemelo: Gemelo) =>
     gemelo.planta.piezas.filter((p) => p.estado === 'almacen').length
 
+  describe('el empujador (PD-1) sigue los cambios, no un valor viejo', () => {
+    // un ciclo completo del S7-1516; llega uno cada 12 s, como lo va dando el historian
+    const ciclo = (c: number) =>
+      pasos([1, 2, 3, 4, 5, 7, 8, 9, 0], T0 + c * 12_000)
+
+    for (const [nodo, nombre] of [
+      ['TAB_EMPUJA_EXT', 'EXT'],
+      ['TAB_EMPUJA_RET', 'RET'],
+    ] as const) {
+      it(`con ${nombre} en 1 desde antes, empuja una pieza en cada ciclo`, () => {
+        const gemelo = enReposo()
+        // lo que quedó en el historian: el 0 nunca se alcanzó a guardar
+        recibirNodoReal(gemelo, nodo, pasos([1], T0 - 60_000))
+        const antes = enAlmacen(gemelo)
+        let empujes = 0
+        let afuera = false
+        for (let t = 0; t < 45; t += 0.05) {
+          const c = Math.round(t / 0.05)
+          if (c % 240 === 0 && c / 240 < 3)
+            recibirPasosReales(gemelo, ciclo(c / 240))
+          avanzarGemelo(gemelo, 0.05)
+          if (gemelo.senales.yA && !afuera) empujes++
+          afuera = gemelo.senales.yA
+        }
+        expect(empujes).toBe(3)
+        expect(enAlmacen(gemelo)).toBeLessThan(antes)
+      })
+    }
+
+    it('un pulso de EXT y RET mueve el pistón aunque el paso no se haya guardado', () => {
+      const gemelo = enReposo()
+      recibirNodoReal(gemelo, 'TAB_EMPUJA_EXT', pasos([0], T0 - 60_000))
+      recibirNodoReal(gemelo, 'TAB_EMPUJA_RET', pasos([0], T0 - 60_000))
+      recibirNodoReal(gemelo, 'TAB_EMPUJA_EXT', pasos([1, 0], T0, 1))
+      recibirNodoReal(gemelo, 'TAB_EMPUJA_RET', pasos([1, 0], T0 + 2000, 1))
+      const vistos: boolean[] = []
+      for (let t = 0; t < 8; t += 0.05) {
+        avanzarGemelo(gemelo, 0.05)
+        if (vistos.at(-1) !== gemelo.senales.yA) vistos.push(gemelo.senales.yA)
+      }
+      expect(vistos).toEqual([false, true, false])
+    })
+  })
+
   describe('la garra (S7-300) va aparte de los pistones (S7-1516)', () => {
     const HORA = 3_600_000
 
-    it('con datos viejos del S7-300 la garra es simulada y la pieza sí se clasifica', () => {
+    it('con el S7-300 apagado la garra no se mueve y las piezas se apilan en el depósito', () => {
       const gemelo = enReposo()
       // la estación de la garra está apagada: solo hay lo que quedó en el historian
       recibirNodoReal(gemelo, 'GRIP', pasos([1], T0 - HORA))
       recibirNodoReal(gemelo, 'ALUMINIO_DETECTADO', pasos([1], T0 - HORA))
-      meterPiezas(gemelo, ['pl'])
+      meterPiezas(gemelo, ['pl', 'al'])
+      // dos ciclos de los pistones
       recibirPasosReales(gemelo, pasos([1, 2, 3, 4, 5, 7, 8, 9, 0]))
-      expect(recorrido(gemelo, 20)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
-      correrHasta(gemelo, () => piezas(gemelo) === 1)
-      expect(gemelo.senales.piezasPl).toBe(1)
+      expect(recorrido(gemelo, 14)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
+      recibirPasosReales(
+        gemelo,
+        pasos([1, 2, 3, 4, 5, 6, 8, 9, 0], T0 + 12_000),
+      )
+      let garraQuieta = true
+      for (let t = 0; t < 20; t += 0.05) {
+        avanzarGemelo(gemelo, 0.05)
+        if (gemelo.senales.pasoGarra !== 0 || gemelo.senales.yZ)
+          garraQuieta = false
+      }
+      expect(garraQuieta).toBe(true)
+      expect(piezas(gemelo)).toBe(0)
       expect(garraEnVivo(gemelo)).toBe(false)
-      expect(gemelo.plc.garra.porTrabajos).toBe(false)
+      // las dos quedaron en el depósito, una sobre otra
+      const enHueco = gemelo.planta.piezas
+        .filter((p) => p.estado === 'linea' && p.x > X_TOMA - 0.01)
+        .sort((a, b) => a.y - b.y)
+      expect(enHueco).toHaveLength(2)
+      expect(enHueco[1].y - enHueco[0].y).toBeCloseTo(0.0485, 3)
     })
 
     it('los datos del S7-300 con otra hora no mueven los pasos del S7-1516', () => {
@@ -255,7 +315,7 @@ describe('gemelo en vivo', () => {
       expect(recorrido(gemelo, 20)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
     })
 
-    it('mientras el S7-300 manda cambios la garra lo sigue; si se calla, vuelve a simulada', () => {
+    it('el S7-300 cuenta como activo mientras manda cambios; si se calla, se olvidan sus trabajos', () => {
       const gemelo = enReposo()
       recibirNodoReal(gemelo, 'GRIP', pasos([0], T0 - HORA))
       correr(gemelo, 1)
@@ -266,7 +326,8 @@ describe('gemelo en vivo', () => {
       expect(gemelo.plc.garra.porTrabajos).toBe(true)
       correr(gemelo, GARRA_INACTIVA + 5)
       expect(garraEnVivo(gemelo)).toBe(false)
-      expect(gemelo.plc.garra.porTrabajos).toBe(false)
+      // en vivo la garra nunca trabaja sola
+      expect(gemelo.plc.garra.porTrabajos).toBe(true)
       expect(gemelo.plc.garra.trabajos).toEqual([])
     })
   })
@@ -289,12 +350,16 @@ describe('gemelo en vivo', () => {
     expect(enAlmacen(gemelo)).toBe(antes)
   })
 
-  it('repite un ciclo real: empuja, sella según el material y la pieza termina clasificada', () => {
+  it('repite un ciclo real: empuja, sella según el material y la garra real la clasifica', () => {
     const gemelo = enReposo()
+    recibirNodoReal(gemelo, 'GRIP', pasos([0], T0 - 60_000))
+    recibirNodoReal(gemelo, 'ALUMINIO_DETECTADO', pasos([0], T0 - 60_000))
     meterPiezas(gemelo, ['pl'])
     recibirPasosReales(gemelo, pasos([1, 2, 3, 4, 5, 7, 8, 9, 0]))
     const vistos = recorrido(gemelo, 20)
     expect(vistos).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
+    // la pinza real cierra: la garra del gemelo toma la pieza del depósito
+    recibirNodoReal(gemelo, 'GRIP', pasos([1, 0], T0 + 20_000, 1))
     correrHasta(gemelo, () => piezas(gemelo) === 1)
     expect(gemelo.senales.piezasPl).toBe(1)
     const pieza = gemelo.planta.ultimaSacada
@@ -593,7 +658,8 @@ describe('empaque y embarque', () => {
   })
 
   it('cada pieza marcada lleva su serie, y se anota a qué canaleta y contenedor fue', () => {
-    const gemelo = crearGemelo('simulacion')
+    let turno = 0
+    const gemelo = crearGemelo('simulacion', () => (turno++ % 2 ? 0.9 : 0.1))
     ponerVelocidad(gemelo, 3)
     correr(gemelo, 90)
     const { trazas, consecutivo } = gemelo.planta

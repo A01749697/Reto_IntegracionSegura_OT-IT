@@ -1,9 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type {
-  ResultadoHistorial,
-  ResultadoLecturas,
-} from '../gemelo/apiLecturas'
+import type { ResultadoLecturas } from '../gemelo/apiLecturas'
 import type {
   Cubeta,
   ResultadoIndicadores,
@@ -12,7 +9,7 @@ import type {
 import PaginaTablero from './PaginaTablero'
 
 const AHORA = new Date(2026, 10, 25, 15, 30)
-// la lectura más reciente de la celda; la operación reciente termina aquí
+// la lectura más reciente de la celda
 const FIN = Date.parse('2026-11-26T20:00:00.000Z')
 
 const tramo = (inicio: Date, cambios: Partial<Tramo>): Tramo => ({
@@ -85,24 +82,6 @@ const LECTURAS: ResultadoLecturas = {
   ],
 }
 
-// minuto m antes del final de la ventana
-const en = (m: number, valor: number) => ({
-  ts: new Date(FIN + m * 60_000).toISOString(),
-  valor,
-})
-const HISTORIAL: Record<string, { ts: string; valor: number }[]> = {
-  TAB_PASO: [en(-61, 0), en(-50, 2), en(-49, 9), en(-48, 0)],
-  // 20 min en marcha, 10 en mantenimiento, 10 en marcha, 10 en falla, 10 en paro
-  TAB_TORRETA: [en(-60, 1), en(-40, 2), en(-30, 1), en(-20, 3)],
-  TAB_FALLA: [en(-60, 0), en(-20, 1), en(-10, 0)],
-  TAB_COD_FALLA: [en(-60, 0), en(-20, 4)],
-  TAB_T_CICLO_S: [en(-45, 9.5), en(-35, 10.5)],
-  TAB_T_CARRERA_PD1_S: [en(-45, 0.4), en(-35, 0.6)],
-  PIEZAS_ALUMINIO: [en(-90, 100), en(-30, 103)],
-  PIEZAS_OTRAS: [en(-90, 50), en(-25, 51)],
-  TIEMPO_CICLO_S: [en(-30, 6), en(-25, 8)],
-}
-
 function preparar(
   lecturas: ResultadoLecturas = LECTURAS,
   obtener = vi.fn(indicadores),
@@ -110,14 +89,6 @@ function preparar(
   const props = {
     obtener,
     obtenerLecturas: vi.fn().mockResolvedValue(lecturas),
-    obtenerHistorial: vi.fn<
-      (
-        plc: string,
-        nodo: string,
-        desde: Date,
-        hasta: Date,
-      ) => Promise<ResultadoHistorial>
-    >(async (_plc, nodo) => ({ ok: true, puntos: HISTORIAL[nodo] ?? [] })),
     descargar: vi.fn(),
     sesionCaducada: vi.fn(),
     ahora: () => AHORA,
@@ -127,7 +98,9 @@ function preparar(
 }
 
 const tarjeta = (titulo: string) =>
-  screen.getByRole('heading', { name: titulo }).parentElement as HTMLElement
+  screen
+    .getByRole('heading', { name: titulo })
+    .closest('section') as HTMLElement
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -148,33 +121,31 @@ describe('PaginaTablero', () => {
       '+50 % vs. periodo anterior',
     )
     expect(tarjeta('Disponibilidad')).toHaveTextContent('75.0 %')
-    expect(tarjeta('Fallas')).toHaveTextContent('3')
+    expect(tarjeta('Disponibilidad')).toHaveTextContent('+25.0 pts')
   })
 
-  it('la operación reciente termina en la última lectura de la celda e incluye la garra', async () => {
-    const props = preparar()
-    await screen.findByText('Tendencia de la carrera PD-1')
-    const [, , desde, hasta] = props.obtenerHistorial.mock.calls[0]
-    expect(hasta.getTime()).toBe(FIN + 1000)
-    // 8 h de ventana y otras 8 antes, para saber cómo estaba todo al empezar
-    expect(desde.getTime()).toBe(FIN - 16 * 3600_000)
-    expect(tarjeta('Clasificadas por la garra')).toHaveTextContent('4')
-    expect(tarjeta('Ciclo de la garra')).toHaveTextContent('7 s')
-    expect(tarjeta('Carrera PD-1')).toHaveTextContent('0.50 s')
-  })
-
-  it('reparte el tiempo entre los estados de la celda y lista las fallas', async () => {
+  it('el resumen del periodo suma la producción y el tiempo, con sus totales', async () => {
     preparar()
-    const estados = (
-      await screen.findByRole('heading', { name: 'Estado de la celda' })
-    ).closest('section') as HTMLElement
-    expect(estados).toHaveTextContent('Marcha30 min')
-    expect(estados).toHaveTextContent('Mantenimiento10 min')
-    expect(estados).toHaveTextContent('Falla10 min')
-    const fallas = screen
-      .getByRole('heading', { name: 'Fallas recientes' })
-      .closest('section') as HTMLElement
-    expect(fallas).toHaveTextContent('10 min')
+    await screen.findByText('Producción por hora')
+    const resumen = tarjeta('Resumen del periodo')
+    expect(resumen).toHaveTextContent('AL-441712')
+    expect(resumen).toHaveTextContent('PA-220818')
+    expect(resumen).toHaveTextContent('Total de piezas30')
+    expect(resumen).toHaveTextContent('En marcha3.0 h')
+    expect(resumen).toHaveTextContent('Tiempo total4.0 h')
+    expect(resumen).toHaveTextContent('Paros2')
+    expect(resumen).toHaveTextContent('Fallas3')
+  })
+
+  it('reparte el tiempo entre los estados y agrupa las fallas por código', async () => {
+    preparar()
+    await screen.findByText('Producción por hora')
+    const tiempo = tarjeta('Uso del tiempo')
+    expect(tiempo).toHaveTextContent('En marcha75 %')
+    expect(tiempo).toHaveTextContent('En paro25 %')
+    const fallas = tarjeta('Fallas por código')
+    expect(fallas).toHaveTextContent('Código 32 veces')
+    expect(fallas).toHaveTextContent('Código 11 vez')
   })
 
   it('descarga el detalle como CSV', async () => {

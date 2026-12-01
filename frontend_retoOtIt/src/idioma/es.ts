@@ -428,6 +428,14 @@ export const es = {
       paro: 'En paro',
       sinRegistro: 'Sin registro',
     },
+    cuenta: {
+      produccion: 'Producción',
+      totalPiezas: 'Total de piezas',
+      tiempo: 'Tiempo',
+      tiempoTotal: 'Tiempo total',
+      eventos: 'Eventos',
+      ciclos: 'Ciclos completos',
+    },
     tabla: {
       titulo: 'Detalle por tramo',
       tramo: 'Tramo',
@@ -551,7 +559,7 @@ export const es = {
       garraTrabajando: 'Garra trabajando',
       garraEspera: 'Garra en espera',
       garraReal: 'S7-300',
-      garraSimulada: 'simulada',
+      garraSimulada: 'S7-300 sin actividad',
     },
     frases: {
       empacando: 'KLT lleno: el surtidor lo lleva a embarque.',
@@ -663,7 +671,7 @@ export const es = {
       velocidadVivo: 'En vivo va al ritmo de la celda.',
     },
     notaEnVivo:
-      'Los pistones siguen TAB_PASO del S7-1516 unos segundos después. La garra va aparte: sigue al S7-300 mientras manda cambios; si no, es simulada. Pieza gris: material aún sin contar.',
+      'Los pistones siguen TAB_PASO del S7-1516 unos segundos después. La garra va aparte: solo se mueve con el S7-300; si no trabaja, las piezas se juntan en el depósito. Pieza gris: material aún sin contar.',
     pasosReales: {
       0: 'Reposo',
       1: 'Arranque',

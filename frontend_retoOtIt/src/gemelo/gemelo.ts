@@ -4,10 +4,10 @@
 //   - En vivo: los pistones siguen a TAB_PASO, el paso real del S7-1516, unos segundos
 //     después (ver repeticion.ts y seguidor.ts). El material de cada pieza sale de los
 //     contadores TAB_ALUMINIO / TAB_OTRAS; mientras no se sabe, la pieza se ve gris.
-// La garra (S7-300) va aparte: en simulación y mientras el S7-300 no mande cambios, es
-// simulada y trabaja sola cuando hay pieza en el depósito; con el S7-300 trabajando repite
-// lo que hace la real (ver garraReal.ts). Cada estación se repite con su propio reloj: los
-// datos del S7-300 nunca mueven los de los pistones.
+// La garra (S7-300) va aparte. En simulación trabaja sola cuando hay pieza en el depósito.
+// En vivo solo repite lo que hace la real (ver garraReal.ts): si el S7-300 no trabaja, la
+// garra se queda quieta y las piezas se apilan en el depósito. Cada estación se repite con
+// su propio reloj: los datos del S7-300 nunca mueven los de los pistones.
 import { ESTADOS_TORRETA, NODOS_EMPUJADOR } from './nodos'
 import {
   avanzarPlanta,
@@ -70,7 +70,7 @@ export type Gemelo = {
 // Lo que necesita la pantalla en cada refresco.
 export type Instantanea = Senales & {
   empacando: boolean
-  garraReal: boolean // en vivo, la garra sigue al S7-300 (si no, es simulada)
+  garraReal: boolean // en vivo, el S7-300 está mandando cambios (si no, la garra no se mueve)
   lote: string // prefijo de las series: línea y fecha
   trazas: Traza[] // las piezas marcadas más recientes
 }
@@ -160,7 +160,7 @@ export function recibirNodoReal(
   recibirNodo(repeticion, nodo, puntos, gemelo.reloj)
 }
 
-// En vivo: ¿el S7-300 está mandando cambios? Si no, la garra del gemelo es simulada.
+// En vivo: ¿el S7-300 está mandando cambios? Si no, la garra del gemelo se queda quieta.
 export function garraEnVivo(gemelo: Gemelo) {
   const { ultimoCambio } = gemelo.repeticionGarra
   return (
@@ -212,15 +212,16 @@ export function avanzarGemelo(gemelo: Gemelo, segundos: number) {
   )
   const objetivo = vivo ? pasoEn(gemelo.repeticion, gemelo.reloj) : null
   const valores = vivo ? valoresEn(gemelo.repeticion, gemelo.reloj) : {}
-  // la garra va aparte: cada vez que la pinza real cierra es un trabajo para la del gemelo,
-  // pero solo mientras el S7-300 esté mandando cambios; si no, la garra es simulada
+  // la garra va aparte: en vivo solo trabaja cuando la pinza real cierra (un trabajo); si
+  // el S7-300 no hace nada, la del gemelo tampoco
   const valoresGarra = vivo
     ? valoresEn(gemelo.repeticionGarra, gemelo.reloj)
     : {}
   if (vivo && hayDatosDeGarra(valoresGarra))
     vigilarGarra(gemelo.vigiaGarra, valoresGarra, plc.garra.trabajos)
-  plc.garra.porTrabajos = garraEnVivo(gemelo)
-  if (!plc.garra.porTrabajos) plc.garra.trabajos.length = 0
+  plc.garra.porTrabajos = vivo
+  // si el S7-300 dejó de mandar, los trabajos que quedaron ya son viejos
+  if (vivo && !garraEnVivo(gemelo)) plc.garra.trabajos.length = 0
   const empujador = {
     ext: valores[NODOS_EMPUJADOR.ext.nodo],
     ret: valores[NODOS_EMPUJADOR.ret.nodo],

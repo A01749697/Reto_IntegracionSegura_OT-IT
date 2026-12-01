@@ -228,7 +228,6 @@ function Contenido() {
       <PaginaTablero
         obtener={obtenerIndicadores}
         obtenerLecturas={obtenerUltimasLecturas}
-        obtenerHistorial={obtenerHistorialNodo}
         descargar={descargarArchivo}
         sesionCaducada={alCaducarSesion}
       />

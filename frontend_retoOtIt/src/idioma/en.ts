@@ -431,6 +431,14 @@ export const en: Diccionario<typeof es> = {
       paro: 'Stopped',
       sinRegistro: 'No record',
     },
+    cuenta: {
+      produccion: 'Production',
+      totalPiezas: 'Total parts',
+      tiempo: 'Time',
+      tiempoTotal: 'Total time',
+      eventos: 'Events',
+      ciclos: 'Completed cycles',
+    },
     tabla: {
       titulo: 'Detail per interval',
       tramo: 'Interval',
@@ -555,7 +563,7 @@ export const en: Diccionario<typeof es> = {
       garraTrabajando: 'Gripper working',
       garraEspera: 'Gripper waiting',
       garraReal: 'S7-300',
-      garraSimulada: 'simulated',
+      garraSimulada: 'S7-300 idle',
     },
     frases: {
       empacando: 'KLT full: the material handler takes it to shipping.',
@@ -666,7 +674,7 @@ export const en: Diccionario<typeof es> = {
       velocidadVivo: 'Live mode runs at the cell’s pace.',
     },
     notaEnVivo:
-      'The pistons follow the S7-1516 TAB_PASO a few seconds later. The gripper is separate: it follows the S7-300 while it sends changes; otherwise it is simulated. Grey part: material not counted yet.',
+      'The pistons follow the S7-1516 TAB_PASO a few seconds later. The gripper is separate: it only moves with the S7-300; if it is idle, parts pile up in the hopper. Grey part: material not counted yet.',
     pasosReales: {
       0: 'Idle',
       1: 'Start',

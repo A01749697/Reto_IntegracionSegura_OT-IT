@@ -281,11 +281,14 @@ function reciclar(planta: Planta, pieza: Pieza) {
 
 // En vivo: las piezas de abajo del almacén toman, en orden, los materiales que el S7-1516
 // ya contó; las demás quedan grises porque todavía no se sabe qué son.
+// Las piezas que ya cayeron al depósito, la de hasta abajo primero. Si la garra no las
+// toma, se van apilando: cada una queda sobre la anterior.
+export const MAXIMO_EN_DEPOSITO = 4
+const ALTO_PIEZA = 0.0485
 const enDeposito = (planta: Planta) =>
-  planta.piezas.filter(
-    (p) =>
-      p.estado === 'linea' && p.x > X_TOMA - 0.03 && p.y <= Y_PIEZA_TOMA + 0.01,
-  )
+  planta.piezas
+    .filter((p) => p.estado === 'linea' && p.x >= GUIA_X1 + 0.02)
+    .sort((a, b) => a.y - b.y)
 
 // En vivo, la garra real puede tomar piezas que el gemelo no vio llegar (las ponen a mano
 // o los pistones van desfasados). Antes de que la garra del gemelo baje, en el depósito
@@ -315,11 +318,11 @@ export function prepararDeposito(planta: Planta, tipo: Tipo) {
   })
 }
 
-// En vivo los pistones suelen ir más rápido que la garra: en el depósito se deja a lo más
-// una pieza esperando, para que no se encimen.
+// En vivo, si la garra no trabaja, las piezas se apilan en el depósito; de más de
+// MAXIMO_EN_DEPOSITO, las de arriba las retira el operador.
 export function limpiarDeposito(planta: Planta) {
   const piezas = enDeposito(planta)
-  for (const p of piezas.slice(1)) reciclar(planta, p)
+  for (const p of piezas.slice(MAXIMO_EN_DEPOSITO)) reciclar(planta, p)
 }
 
 export function pintarAlmacen(planta: Planta, tipos: readonly Tipo[]) {
@@ -722,12 +725,14 @@ function moverEmpacador(planta: Planta, s: Senales, dt: number) {
 
 // Una pieza suelta en la linea: en la parte plana solo se mueve si la empuja el alimentador;
 // en la pendiente baja sola hasta el tope o, si el tope esta abajo, hasta caer al deposito.
+// piso: dónde queda el centro de la pieza al caer al depósito (sobre las que ya están)
 function moverEnLinea(
   p: Pieza,
   caraAlimentador: number,
   topeArriba: boolean,
   sujeta: boolean,
   dt: number,
+  piso = Y_PIEZA_TOMA,
 ) {
   if (p.x - 0.025 < caraAlimentador) p.x = caraAlimentador + 0.025
 
@@ -749,10 +754,10 @@ function moverEnLinea(
   }
 
   // cae al deposito; el fondo tiene una ligera pendiente y la pieza resbala
-  // hasta recargarse en la pared, justo debajo de la garra
+  // hasta recargarse en la pared, justo debajo de la garra (o sobre la que ya está ahí)
   p.vy -= 5 * dt
-  p.y = Math.max(Y_PIEZA_TOMA, p.y + p.vy * dt)
-  if (p.y <= Y_PIEZA_TOMA) {
+  p.y = Math.max(piso, p.y + p.vy * dt)
+  if (p.y <= piso) {
     p.vy = 0
     p.v = Math.max(p.v * 0.98, 0.08)
   }
@@ -785,9 +790,13 @@ export function avanzarPlanta(planta: Planta, s: Senales, dt: number) {
   let sc2 = false
   let ls4 = false
   let si3 = false
+  // en el depósito cada pieza cae sobre la de abajo
+  const pisos = new Map(
+    enDeposito(planta).map((p, i) => [p, Y_PIEZA_TOMA + i * ALTO_PIEZA]),
+  )
   for (const p of planta.piezas) {
     if (p.estado === 'linea') {
-      moverEnLinea(p, caraAlimentador, topeArriba, sujeta, dt)
+      moverEnLinea(p, caraAlimentador, topeArriba, sujeta, dt, pisos.get(p))
       if (Math.abs(p.x - X_IDENTIFICACION) < 0.03) {
         sc1 = true
         if (p.tipo === 'al') si1 = true
