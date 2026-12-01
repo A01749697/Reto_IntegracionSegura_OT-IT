@@ -64,6 +64,7 @@ describe('diccionarios', () => {
       'indicadores.tabla.plastico',
       'gemelo.traza.verificada',
       'gemelo.traza.contenedor',
+      'gemelo.estadoCelda.garraReal',
       // iguales en los dos idiomas: nombres de nodo, Reset, Metal, Material, No
       'gemelo.mandos.reset',
       'gemelo.sensores.sensorI',

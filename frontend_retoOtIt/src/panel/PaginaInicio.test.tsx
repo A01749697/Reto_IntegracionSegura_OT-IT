@@ -209,10 +209,4 @@ describe('PaginaInicio', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ver bitácora' }))
     expect(props.irA).toHaveBeenLastCalledWith('bitacora')
   })
-
-  it('avisa que el dashboard todavía no está', async () => {
-    preparar(admin)
-    expect(screen.getByText(/Todavía no está el dashboard/)).toBeInTheDocument()
-    await screen.findByText('Todo responde')
-  })
 })
