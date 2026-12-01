@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest'
 import {
   avanzarGemelo,
   crearGemelo,
+  garraEnVivo,
   meterPiezas,
   ponerModo,
   ponerPasoInicial,
   ponerTorreta,
   ponerVelocidad,
+  recibirNodoReal,
   recibirPasosReales,
   type Gemelo,
 } from './gemelo'
+import { GARRA_INACTIVA } from './garraReal'
 import {
   CAJA_Y,
   CAJAS,
@@ -224,6 +227,49 @@ describe('gemelo en vivo', () => {
 
   const enAlmacen = (gemelo: Gemelo) =>
     gemelo.planta.piezas.filter((p) => p.estado === 'almacen').length
+
+  describe('la garra (S7-300) va aparte de los pistones (S7-1516)', () => {
+    const HORA = 3_600_000
+
+    it('con datos viejos del S7-300 la garra es simulada y la pieza sí se clasifica', () => {
+      const gemelo = enReposo()
+      // la estación de la garra está apagada: solo hay lo que quedó en el historian
+      recibirNodoReal(gemelo, 'GRIP', pasos([1], T0 - HORA))
+      recibirNodoReal(gemelo, 'ALUMINIO_DETECTADO', pasos([1], T0 - HORA))
+      meterPiezas(gemelo, ['pl'])
+      recibirPasosReales(gemelo, pasos([1, 2, 3, 4, 5, 7, 8, 9, 0]))
+      expect(recorrido(gemelo, 20)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
+      correrHasta(gemelo, () => piezas(gemelo) === 1)
+      expect(gemelo.senales.piezasPl).toBe(1)
+      expect(garraEnVivo(gemelo)).toBe(false)
+      expect(gemelo.plc.garra.porTrabajos).toBe(false)
+    })
+
+    it('los datos del S7-300 con otra hora no mueven los pasos del S7-1516', () => {
+      const gemelo = enReposo()
+      recibirNodoReal(gemelo, 'GRIP', pasos([0], T0 - HORA))
+      meterPiezas(gemelo, ['pl'])
+      recibirPasosReales(gemelo, pasos([1, 2, 3, 4, 5, 7, 8, 9, 0]))
+      // el reloj del S7-300 va dos horas adelante
+      recibirNodoReal(gemelo, 'GRIP', pasos([1, 0], T0 + 2 * HORA, 1))
+      expect(recorrido(gemelo, 20)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 0])
+    })
+
+    it('mientras el S7-300 manda cambios la garra lo sigue; si se calla, vuelve a simulada', () => {
+      const gemelo = enReposo()
+      recibirNodoReal(gemelo, 'GRIP', pasos([0], T0 - HORA))
+      correr(gemelo, 1)
+      expect(garraEnVivo(gemelo)).toBe(false)
+      recibirNodoReal(gemelo, 'GRIP', pasos([1, 0], T0, 1))
+      correr(gemelo, 5)
+      expect(garraEnVivo(gemelo)).toBe(true)
+      expect(gemelo.plc.garra.porTrabajos).toBe(true)
+      correr(gemelo, GARRA_INACTIVA + 5)
+      expect(garraEnVivo(gemelo)).toBe(false)
+      expect(gemelo.plc.garra.porTrabajos).toBe(false)
+      expect(gemelo.plc.garra.trabajos).toEqual([])
+    })
+  })
 
   it('sin pasos reales los pistones no se mueven, aunque la torreta esté en verde', () => {
     const gemelo = crearGemelo('vivo')

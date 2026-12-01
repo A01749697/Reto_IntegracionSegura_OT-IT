@@ -248,10 +248,18 @@ describe('PaginaGemelo, vista y secuencia', () => {
     )
   })
 
-  it('en vivo la velocidad no se puede cambiar: va al ritmo de la celda', () => {
+  it('en vivo no hay velocidad que cambiar: va al ritmo de la celda', () => {
     preparar(lecturasDeAhora())
-    expect(screen.getByRole('slider')).toBeDisabled()
-    expect(screen.getByText(/ritmo de la celda/)).toBeInTheDocument()
+    expect(screen.queryByRole('slider')).toBeNull()
+  })
+
+  it('los paneles se pueden ocultar para ver la escena limpia', () => {
+    preparar(lecturasDeAhora())
+    const boton = screen.getByRole('button', { name: 'Ocultar paneles' })
+    fireEvent.click(boton)
+    expect(
+      screen.getByRole('button', { name: 'Mostrar paneles' }),
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('en simulación deja cambiar la velocidad y ocultar las etiquetas', () => {

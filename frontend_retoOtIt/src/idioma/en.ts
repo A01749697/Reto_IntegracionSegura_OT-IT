@@ -238,7 +238,6 @@ export const en: Diccionario<typeof es> = {
       error: 'Could not load the events.',
       vacio: 'There are no events yet.',
     },
-    sinDashboard: 'The dashboard with the PLC readings is not ready yet.',
   },
   estado: {
     titulo: 'System status',
@@ -555,6 +554,8 @@ export const en: Diccionario<typeof es> = {
       sinDato: 'Tower light: no data',
       garraTrabajando: 'Gripper working',
       garraEspera: 'Gripper waiting',
+      garraReal: 'S7-300',
+      garraSimulada: 'simulated',
     },
     frases: {
       empacando: 'KLT full: the material handler takes it to shipping.',
@@ -593,6 +594,8 @@ export const en: Diccionario<typeof es> = {
       lecturasVista: 'Readings and view',
       torretaVista: 'Signal tower and view',
       senales: 'Signals',
+      ocultar: 'Hide panels',
+      mostrar: 'Show panels',
     },
     lecturas: {
       titulo: 'Cell readings',
@@ -653,9 +656,8 @@ export const en: Diccionario<typeof es> = {
       orbita: 'Orbit',
       recorrido: 'Walk',
       ayudaOrbita:
-        'Drag to rotate, right-click to pan, scroll to zoom. With the scene selected: W A S D or arrow keys to move, Q / E to go down or up, Shift to go faster.',
-      ayudaRecorrido:
-        'Walk with W A S D or the arrow keys and drag to look around. Scroll to move forward, Q / E to go down or up, Shift to run. Click the scene to use the keyboard.',
+        'Drag to rotate and scroll to zoom. W A S D to move (click the scene first).',
+      ayudaRecorrido: 'W A S D to walk, drag to look around, Shift to run.',
     },
     ajustes: {
       titulo: 'Settings',
@@ -664,7 +666,7 @@ export const en: Diccionario<typeof es> = {
       velocidadVivo: 'Live mode runs at the cell’s pace.',
     },
     notaEnVivo:
-      'The pistons follow TAB_PASO a few seconds later. Grey part: material not counted yet. The gripper is simulated.',
+      'The pistons follow the S7-1516 TAB_PASO a few seconds later. The gripper is separate: it follows the S7-300 while it sends changes; otherwise it is simulated. Grey part: material not counted yet.',
     pasosReales: {
       0: 'Idle',
       1: 'Start',
@@ -701,7 +703,11 @@ export const en: Diccionario<typeof es> = {
       cajasPl: 'PA-2208 containers',
       ultimoCiclo: 'Last cycle',
     },
-    listas: { salidas: 'Outputs', entradas: 'Inputs' },
+    listas: {
+      titulo: 'PLC signals',
+      salidas: 'Outputs',
+      entradas: 'Inputs',
+    },
     encendida: 'on',
     apagada: 'off',
     senales: {

@@ -234,7 +234,6 @@ export const es = {
       error: 'No se pudieron cargar los eventos.',
       vacio: 'Todavía no hay eventos.',
     },
-    sinDashboard: 'Todavía no está el dashboard con las lecturas de los PLC.',
   },
   estado: {
     titulo: 'Estado del sistema',
@@ -551,6 +550,8 @@ export const es = {
       sinDato: 'Torreta sin dato',
       garraTrabajando: 'Garra trabajando',
       garraEspera: 'Garra en espera',
+      garraReal: 'S7-300',
+      garraSimulada: 'simulada',
     },
     frases: {
       empacando: 'KLT lleno: el surtidor lo lleva a embarque.',
@@ -589,6 +590,8 @@ export const es = {
       lecturasVista: 'Lecturas y vista',
       torretaVista: 'Torreta y vista',
       senales: 'Señales',
+      ocultar: 'Ocultar paneles',
+      mostrar: 'Mostrar paneles',
     },
     lecturas: {
       titulo: 'Lecturas de la celda',
@@ -649,9 +652,9 @@ export const es = {
       orbita: 'Órbita',
       recorrido: 'Recorrido',
       ayudaOrbita:
-        'Arrastra para girar, clic derecho para desplazar y rueda para acercar. Con la escena seleccionada: W A S D o flechas para moverte, Q / E para bajar o subir, Shift para ir rápido.',
+        'Arrastra para girar y rueda para acercar. W A S D para moverte (clic en la escena primero).',
       ayudaRecorrido:
-        'Camina con W A S D o las flechas y arrastra para voltear. Rueda para avanzar, Q / E para bajar o subir, Shift para correr. Haz clic en la escena para usar el teclado.',
+        'W A S D para caminar, arrastra para voltear, Shift para correr.',
     },
     ajustes: {
       titulo: 'Ajustes',
@@ -660,7 +663,7 @@ export const es = {
       velocidadVivo: 'En vivo va al ritmo de la celda.',
     },
     notaEnVivo:
-      'Los pistones siguen TAB_PASO unos segundos después. Pieza gris: material aún sin contar. La garra es simulada.',
+      'Los pistones siguen TAB_PASO del S7-1516 unos segundos después. La garra va aparte: sigue al S7-300 mientras manda cambios; si no, es simulada. Pieza gris: material aún sin contar.',
     pasosReales: {
       0: 'Reposo',
       1: 'Arranque',
@@ -697,7 +700,11 @@ export const es = {
       cajasPl: 'Contenedores PA-2208',
       ultimoCiclo: 'Último ciclo',
     },
-    listas: { salidas: 'Salidas', entradas: 'Entradas' },
+    listas: {
+      titulo: 'Señales del PLC',
+      salidas: 'Salidas',
+      entradas: 'Entradas',
+    },
     encendida: 'encendida',
     apagada: 'apagada',
     senales: {

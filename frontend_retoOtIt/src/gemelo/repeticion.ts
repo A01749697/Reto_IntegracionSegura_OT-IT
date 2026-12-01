@@ -34,6 +34,9 @@ export type Repeticion = {
   ultimo: number | null // ts_plc (ms) del cambio más nuevo que ya se recibió
   paso: number | null // el paso que toca mostrar ahora
   iniciada: boolean
+  // reloj del gemelo cuando se mostró el último cambio de otro nodo (null: ninguno todavía;
+  // los valores viejos de la primera consulta no cuentan)
+  ultimoCambio: number | null
 }
 
 export function crearRepeticion(): Repeticion {
@@ -46,6 +49,7 @@ export function crearRepeticion(): Repeticion {
     ultimo: null,
     paso: null,
     iniciada: false,
+    ultimoCambio: null,
   }
 }
 
@@ -157,6 +161,7 @@ export function valoresEn(
   while (rep.eventosOtros.length > 0 && rep.eventosOtros[0].t <= ahora) {
     const { nodo, valor } = rep.eventosOtros.shift() as EventoNodo
     rep.valores[nodo] = valor
+    rep.ultimoCambio = ahora
   }
   return rep.valores
 }

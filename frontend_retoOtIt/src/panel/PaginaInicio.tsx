@@ -283,8 +283,6 @@ export default function PaginaInicio({
           {listaEventos}
         </section>
       )}
-
-      <p className="text-[14px] text-suave">{t('inicio.sinDashboard')}</p>
     </MarcoPanel>
   )
 }
