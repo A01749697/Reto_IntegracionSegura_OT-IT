@@ -5,7 +5,11 @@ import i18n from '../idioma/i18n'
 import { GABINETE } from './nave'
 import { TORRETA_MUNDO, ZONA_CARGA } from './maquina'
 import {
+  alturaCarril,
+  CARRILES,
   GUIA_X0,
+  MANIPULADOR,
+  RAMPA,
   mesaAMundo,
   PEDESTAL,
   PLACA,
@@ -57,6 +61,8 @@ export type ClaveEtiqueta =
   | 'lector'
   | 'resguardo'
   | 'cortina'
+  | 'manipulador'
+  | 'escape'
 
 type Definicion = {
   clave: ClaveEtiqueta // el texto está en los diccionarios de idioma (gemelo.escena.etiquetas)
@@ -138,6 +144,16 @@ function definiciones(planta: Planta): Definicion[] {
     { clave: 'carriles', detalle: true, punto: [0.86, 0.2, -0.05] },
     { clave: 'banda', detalle: true, punto: [0.6, 0.08, 0.3] },
     { clave: 'cajas', punto: [0.96, 0.13, 0.43] },
+    {
+      clave: 'manipulador',
+      detalle: true,
+      punto: [MANIPULADOR.xViga - 0.02, MANIPULADOR.viga + 0.04, 0.22],
+    },
+    {
+      clave: 'escape',
+      detalle: true,
+      punto: [CARRILES[1] + 0.04, alturaCarril(RAMPA.tope) + 0.03, RAMPA.tope],
+    },
     {
       clave: 'tarima',
       punto: [TARIMA.x, TARIMA.alto + 0.45, TARIMA.z],

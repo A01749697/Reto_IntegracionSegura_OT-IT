@@ -282,6 +282,9 @@ export function crearEscena({
     for (const { dedo, lado } of pistones.Z.dedos)
       dedo.position.z = lado * (0.0375 - planta.carro.pinza * 0.009)
 
+    celda.topes.acomodar(planta.carriles)
+    celda.manipulador.acomodar(planta.manipulador)
+
     celda.carro.position.x = planta.carro.x
     celda.acomodarCadena(planta.carro.x)
     celda.banderas.forEach((foco, i) =>
@@ -443,12 +446,10 @@ export function crearEscena({
     avanzarGemelo(gemelo, segundos)
     pintar()
     reloj += segundos
-    // la banda avanza siempre; el desviador apunta a la caja de la última pieza
+    // la banda avanza siempre
     const { banda } = celda
     banda.costillas.offset.x -=
       (BANDA.velocidad * segundos * banda.costillas.repeat.x) / banda.largo
-    const giro = { al: 0.55, pl: -0.55 }[gemelo.planta.desvio ?? 'al'] ?? 0
-    banda.desviador.rotation.y += (giro - banda.desviador.rotation.y) * 0.12
     destello = Math.max(0, destello - segundos)
     // la mesa elevadora baja (o sube, con tarima nueva) despacio
     plataforma +=

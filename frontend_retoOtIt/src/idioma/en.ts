@@ -757,6 +757,8 @@ export const en: Diccionario<typeof es> = {
         lector: 'DMC reader',
         resguardo: 'Interlocked guarding',
         cortina: 'Light curtain (loading zone)',
+        manipulador: 'Packing pick & place',
+        escape: 'Escapement stops',
         sc2: 'SC-2',
         ls3: 'LS-3',
         ls4: 'LS-4',

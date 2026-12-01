@@ -753,6 +753,8 @@ export const es = {
         lector: 'Lector DMC',
         resguardo: 'Resguardo con interlock',
         cortina: 'Cortina de luz (zona de carga)',
+        manipulador: 'Pick & place de empaque',
+        escape: 'Topes de escape',
         sc2: 'SC-2',
         ls3: 'LS-3',
         ls4: 'LS-4',
