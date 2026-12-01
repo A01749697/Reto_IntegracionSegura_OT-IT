@@ -1,7 +1,7 @@
 // En vivo, la garra (estación Amatrol, S7-300) va aparte de los pistones (S7-1516): tiene su
-// propia repetición y, mientras el S7-300 no mande cambios, la garra del gemelo es simulada
-// (atiende sola el depósito). Cuando el S7-300 trabaja, repite lo que hace la real sin
-// depender de que los pistones le dejen una pieza. No copia señal por señal (la real va más rápido que
+// propia repetición y solo hace lo que hizo la real; si el S7-300 no trabaja, se queda
+// quieta y las piezas se apilan en el depósito. Repite lo que hace la real sin depender de
+// que los pistones le dejen una pieza. No copia señal por señal (la real va más rápido que
 // el modelo y se veía tomar sin soltar): cada vez que la pinza real cierra es un trabajo
 // (material y carril), y la garra del gemelo lo hace completo con su propio movimiento,
 // un poco después. Si en el depósito no hay pieza, se pone una.
@@ -29,7 +29,8 @@ export type Trabajo = { material: Tipo; canal: number }
 // Si el gemelo se atrasa más que esto, los trabajos más viejos se descartan.
 export const MAXIMO_TRABAJOS = 3
 
-// Sin cambios del S7-300 en este tiempo, se considera apagado y la garra vuelve a ser simulada.
+// Sin cambios del S7-300 en este tiempo, se considera apagado (sus trabajos pendientes se
+// descartan).
 export const GARRA_INACTIVA = 60 // segundos
 
 export type VigiaGarra = {

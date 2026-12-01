@@ -16,6 +16,10 @@ export type Seguidor = {
   // PD-1 afuera. Doble efecto: lo mueven TAB_EMPUJA_EXT / TAB_EMPUJA_RET (o el paso 2 / 3
   // si la salida no quedó en el historian) y se queda donde está sin ninguna de las dos.
   pd1: boolean
+  // el último valor visto de cada salida: el pistón se mueve cuando una CAMBIA a 1. Un 1
+  // que se quedó en el historian (el colector no alcanzó a guardar el 0) no lo detiene.
+  ext: number | undefined
+  ret: number | undefined
 }
 
 // Valores de TAB_EMPUJA_EXT y TAB_EMPUJA_RET (1 / 0), si llegan.
@@ -43,7 +47,15 @@ const PASO_GEMELO: Record<number, number> = {
 export const esPasoConocido = (paso: number) => paso in PASO_GEMELO
 
 export function crearSeguidor(): Seguidor {
-  return { paso: null, t: 0, tope: false, tTope: 0, pd1: false }
+  return {
+    paso: null,
+    t: 0,
+    tope: false,
+    tTope: 0,
+    pd1: false,
+    ext: undefined,
+    ret: undefined,
+  }
 }
 
 // El paso que sigue en la secuencia, camino al objetivo.
@@ -96,8 +108,11 @@ export function avanzarSeguidor(
   if (paso !== antes && paso === 2) seg.pd1 = true
   if (paso !== antes && paso === 3) seg.pd1 = false
   const { ext, ret } = empujador
-  if (ext === 1 && ret !== 1) seg.pd1 = true
-  else if (ret === 1 && ext !== 1) seg.pd1 = false
+  // el primer valor de cada salida solo es la referencia (puede ser viejo)
+  if (seg.ext !== undefined && ext === 1 && seg.ext !== 1) seg.pd1 = true
+  if (seg.ret !== undefined && ret === 1 && seg.ret !== 1) seg.pd1 = false
+  seg.ext = ext
+  seg.ret = ret
   // sin datos de las salidas, como siempre: el paso 2 es empujar
   s.yA = ext === undefined && ret === undefined ? paso === 2 : seg.pd1
   s.yB =
