@@ -130,8 +130,6 @@ const FRASES_PASO = [
   'clasificar',
 ] as const
 
-const MATERIAL = { al: 'al', pl: 'pl', '': 'ninguna' } as const
-
 type Torreta = 'verde' | 'amarilla' | 'roja'
 const TORRETAS: Torreta[] = ['verde', 'amarilla', 'roja']
 
@@ -390,20 +388,21 @@ function LecturasReales({
   }
   const sinDato = t('gemelo.lecturas.sinDato')
   const comparacion = compararTorreta(lecturas)
-  const tabla = (
-    <>
-      <p className="text-[12px] leading-snug text-suave">
-        {t('gemelo.notaEnVivo')}
-      </p>
-      <Valores
-        valores={[
-          [t('gemelo.lecturas.torreta'), textoTorreta(lecturas.torreta, t)],
+  // la torreta ya está en el chip de arriba; la real (S7-1200) solo cuando llegue
+  const torretaReal: [string, string][] =
+    lecturas.torretaReal === null
+      ? []
+      : [
           [
             t('gemelo.lecturas.torretaReal'),
-            lecturas.torretaReal === null
-              ? t('gemelo.lecturas.torretaRealPendiente')
-              : textoTorreta(lecturas.torretaReal, t),
+            textoTorreta(lecturas.torretaReal, t),
           ],
+        ]
+  const tabla = (
+    <>
+      <Valores
+        valores={[
+          ...torretaReal,
           [
             t('gemelo.lecturas.piezasAluminio'),
             lecturas.piezasAluminio === null
@@ -426,10 +425,6 @@ function LecturasReales({
                     defaultValue: '—',
                   }),
                 }),
-          ],
-          [
-            t('gemelo.lecturas.latido'),
-            lecturas.latido === null ? sinDato : String(lecturas.latido),
           ],
         ]}
       />
@@ -456,12 +451,6 @@ function LecturasReales({
       </div>
       <p className="text-[12px] leading-snug text-suave">
         {t('gemelo.lecturas.ultima', { fecha: fechaHora(lecturas.ultima) })}
-      </p>
-      <p className="text-[11px] leading-snug text-suave">
-        {t('gemelo.lecturas.nodoTorreta', {
-          nodo: NODOS.torreta.nodo,
-          ...ESTADOS_TORRETA,
-        })}
       </p>
     </>
   )
@@ -510,6 +499,26 @@ export default function PaginaGemelo({
   })
   const [pasoQuieto, setPasoQuieto] = useState<PasoQuieto>(undefined)
   const [vista, setVista] = useState<Vista>('General')
+  // cada vez que se pide una vista la cámara vuela a ella (aunque sea la misma)
+  const [vuelos, setVuelos] = useState(0)
+  const elegirVista = useCallback((nombre: Vista) => {
+    setVista(nombre)
+    setVuelos((n) => n + 1)
+  }, [])
+
+  // las teclas 1 a 8 cambian de vista (salvo escribiendo en un campo)
+  useEffect(() => {
+    const alPresionar = (evento: KeyboardEvent) => {
+      if (evento.ctrlKey || evento.metaKey || evento.altKey) return
+      const destino = evento.target as HTMLElement | null
+      if (destino?.closest?.('input, textarea, select, [contenteditable]'))
+        return
+      const nombre = NOMBRES_VISTAS[Number(evento.key) - 1]
+      if (/^[1-9]$/.test(evento.key) && nombre) elegirVista(nombre)
+    }
+    window.addEventListener('keydown', alPresionar)
+    return () => window.removeEventListener('keydown', alPresionar)
+  }, [elegirVista])
   const [navegacion, setNavegacion] = useState<ModoNavegacion>('orbita')
   const [conEtiquetas, setConEtiquetas] = useState(true)
   const [conPaneles, setConPaneles] = useState(true)
@@ -694,7 +703,19 @@ export default function PaginaGemelo({
           valor={modo}
           alCambiar={cambiarModo}
         />
-        <span className={`${CHIP} ${torreta.clases}`}>{torreta.texto}</span>
+        {enVivo ? (
+          <span className={`${CHIP} ${torreta.clases}`}>{torreta.texto}</span>
+        ) : (
+          <Segmentos
+            etiqueta={t('gemelo.torreta.titulo')}
+            opciones={TORRETAS.map((valor) => ({
+              valor,
+              texto: t(`gemelo.torreta.${valor}`),
+            }))}
+            valor={torretaSimulada}
+            alCambiar={cambiarTorreta}
+          />
+        )}
         <span className={`${CHIP} ${garra.clases}`}>
           <span>{garra.texto}</span>
           {enVivo && (
@@ -706,13 +727,11 @@ export default function PaginaGemelo({
             </span>
           )}
         </span>
-        <span
-          className={`${CHIP} ${enVivo ? enlace : 'border-linea text-suave'}`}
-        >
-          {enVivo
-            ? t(`gemelo.enlaces.${consulta.enlace}`)
-            : t('gemelo.datosSimulados')}
-        </span>
+        {enVivo && (
+          <span className={`${CHIP} ${enlace}`}>
+            {t(`gemelo.enlaces.${consulta.enlace}`)}
+          </span>
+        )}
         <p className="min-w-0 basis-full text-[14px] text-suave xl:basis-auto">
           {frase(i, modo, consulta.enlace, t)}
         </p>
@@ -759,73 +778,69 @@ export default function PaginaGemelo({
               key={i18n.language}
               gemelo={gemelo}
               vista={vista}
+              vuelos={vuelos}
               navegacion={navegacion}
               conEtiquetas={conEtiquetas}
               obstaculos={obstaculos}
               alRefrescar={refrescar}
             />
           </Suspense>
-          <button
-            type="button"
+          <div
             data-obstaculo
-            aria-pressed={!conPaneles}
-            onClick={() => setConPaneles(!conPaneles)}
-            className="absolute bottom-3 left-1/2 hidden -translate-x-1/2 cursor-pointer rounded-md border border-linea bg-panel/90 px-3 py-1.5 text-[12px] font-semibold text-suave backdrop-blur hover:text-texto focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none lg:block"
+            role="group"
+            aria-label={t('gemelo.vista.titulo')}
+            className="absolute bottom-3 left-1/2 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-lg border border-linea bg-panel/90 p-1 backdrop-blur"
           >
-            {conPaneles
-              ? t('gemelo.paneles.ocultar')
-              : t('gemelo.paneles.mostrar')}
-          </button>
+            {NOMBRES_VISTAS.map((nombre, indice) => {
+              const activa = nombre === vista
+              return (
+                <button
+                  key={nombre}
+                  type="button"
+                  aria-label={t(`gemelo.vista.nombres.${nombre}`)}
+                  aria-pressed={activa}
+                  aria-keyshortcuts={String(indice + 1)}
+                  onClick={() => elegirVista(nombre)}
+                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium whitespace-nowrap focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
+                    activa
+                      ? 'bg-acento/15 text-acento'
+                      : 'text-suave hover:text-texto'
+                  }`}
+                >
+                  <kbd
+                    aria-hidden="true"
+                    className="rounded-[4px] border border-current/40 px-1 font-mono text-[10.5px] leading-tight"
+                  >
+                    {indice + 1}
+                  </kbd>
+                  <span aria-hidden="true">
+                    {t(`gemelo.vista.nombres.${nombre}`)}
+                  </span>
+                </button>
+              )
+            })}
+            <span
+              aria-hidden="true"
+              className="mx-1 hidden h-5 w-px shrink-0 bg-linea lg:block"
+            />
+            <button
+              type="button"
+              aria-pressed={!conPaneles}
+              onClick={() => setConPaneles(!conPaneles)}
+              className="hidden shrink-0 cursor-pointer rounded-md px-2 py-1 text-[12px] font-semibold whitespace-nowrap text-suave hover:text-texto focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none lg:block"
+            >
+              {conPaneles
+                ? t('gemelo.paneles.ocultar')
+                : t('gemelo.paneles.mostrar')}
+            </button>
+          </div>
         </div>
 
         <section
           data-obstaculo
-          aria-label={
-            enVivo
-              ? t('gemelo.paneles.lecturasVista')
-              : t('gemelo.paneles.torretaVista')
-          }
+          aria-label={t('gemelo.paneles.controles')}
           className={`${PANEL} lg:top-3 lg:left-3 lg:w-[228px] ${conPaneles ? '' : 'lg:hidden'}`}
         >
-          {!enVivo && (
-            <div>
-              <h2 className={SUBTITULO}>{t('gemelo.torreta.titulo')}</h2>
-              <Segmentos
-                etiqueta={t('gemelo.torreta.titulo')}
-                opciones={TORRETAS.map((valor) => ({
-                  valor,
-                  texto: t(`gemelo.torreta.${valor}`),
-                }))}
-                valor={torretaSimulada}
-                alCambiar={cambiarTorreta}
-              />
-              <p className="mt-2 text-[12px] leading-snug text-suave">
-                {t('gemelo.torreta.nota')}
-              </p>
-            </div>
-          )}
-
-          <div>
-            <h2 className={SUBTITULO}>{t('gemelo.vista.titulo')}</h2>
-            <div className="flex flex-wrap gap-1.5">
-              {NOMBRES_VISTAS.map((nombre) => (
-                <button
-                  key={nombre}
-                  type="button"
-                  aria-pressed={nombre === vista}
-                  onClick={() => setVista(nombre)}
-                  className={`cursor-pointer rounded-md border px-2 py-1 text-[12px] font-medium focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
-                    nombre === vista
-                      ? 'border-acento text-acento'
-                      : 'border-linea text-suave hover:text-texto'
-                  }`}
-                >
-                  {t(`gemelo.vista.nombres.${nombre}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div>
             <h2 className={SUBTITULO}>{t('gemelo.navegacion.titulo')}</h2>
             <Segmentos
@@ -890,20 +905,6 @@ export default function PaginaGemelo({
           <Plegable titulo={t('gemelo.valores.titulo')} abierto>
             <Valores
               valores={[
-                [
-                  t('gemelo.valores.material'),
-                  t(`gemelo.material.${MATERIAL[i.material]}`),
-                ],
-                [
-                  t('gemelo.valores.materialGarra'),
-                  t(`gemelo.material.${MATERIAL[i.materialGarra]}`),
-                ],
-                [
-                  t('gemelo.valores.destinoCarro'),
-                  i.posX
-                    ? t('gemelo.valores.carril', { n: i.posX })
-                    : t('gemelo.valores.deposito'),
-                ],
                 [t('gemelo.valores.piezasAl'), String(i.piezasAl)],
                 [t('gemelo.valores.piezasPl'), String(i.piezasPl)],
                 [t('gemelo.valores.cajasAl'), String(i.cajasAl)],

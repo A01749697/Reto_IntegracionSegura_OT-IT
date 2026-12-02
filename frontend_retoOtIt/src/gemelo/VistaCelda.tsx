@@ -8,6 +8,7 @@ import type { Vista } from './vistas'
 type Props = {
   gemelo: Gemelo
   vista: Vista
+  vuelos: number // sube cada vez que se pide una vista: la cámara vuela otra vez
   navegacion: ModoNavegacion
   conEtiquetas: boolean
   obstaculos: () => DOMRect[]
@@ -30,6 +31,7 @@ function hayWebGL(): boolean {
 export default function VistaCelda({
   gemelo,
   vista,
+  vuelos,
   navegacion,
   conEtiquetas,
   obstaculos,
@@ -63,7 +65,7 @@ export default function VistaCelda({
 
   useEffect(() => {
     escena.current?.irAVista(vista)
-  }, [vista])
+  }, [vista, vuelos])
 
   useEffect(() => {
     escena.current?.mostrarEtiquetas(conEtiquetas)

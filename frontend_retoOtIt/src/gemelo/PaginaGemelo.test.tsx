@@ -57,15 +57,15 @@ beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.useRealTimers())
 
 describe('PaginaGemelo en vivo', () => {
-  it('abre en vivo y muestra la torreta, el latido y los nodos de cada estación', async () => {
+  it('abre en vivo y muestra los nodos de cada estación', async () => {
     preparar(lecturasDeAhora())
     expect(
       screen.getByRole('heading', { name: 'Gemelo digital' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Datos en vivo')).toBeInTheDocument()
-    expect(screen.getByText('Verde: marcha')).toBeInTheDocument()
-    // el latido sale en el resumen y en la lista del S7-1516
-    expect(screen.getAllByText('77')).toHaveLength(2)
+    // el latido ya no tiene fila propia: solo sale en la lista del S7-1516
+    expect(screen.getAllByText('77')).toHaveLength(1)
+    expect(screen.queryByText('Latido (S7-1516)')).not.toBeInTheDocument()
     expect(screen.getByText('TAB_PISTON_A')).toBeInTheDocument()
     expect(screen.getByText('CONTADOR_PIEZAS')).toBeInTheDocument()
     expect(screen.getByText(/S7-300 · garra/)).toBeInTheDocument()
@@ -75,7 +75,7 @@ describe('PaginaGemelo en vivo', () => {
   it('la torreta real en verde pone la celda en marcha', async () => {
     preparar(lecturasDeAhora(1))
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
-    await screen.findByText('Verde: marcha')
+    await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
     expect(screen.getByText('Torreta verde: marcha')).toBeInTheDocument()
   })
@@ -83,7 +83,7 @@ describe('PaginaGemelo en vivo', () => {
   it('la torreta real en rojo deja la celda en paro', async () => {
     preparar(lecturasDeAhora(0))
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
-    expect(await screen.findByText('Roja: paro')).toBeInTheDocument()
+    await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
     expect(screen.getByText('Torreta roja: paro')).toBeInTheDocument()
     expect(
@@ -92,15 +92,15 @@ describe('PaginaGemelo en vivo', () => {
   })
 
   it.each([
-    [2, 'Amarilla: mantenimiento', 'Torreta amarilla: mantenimiento'],
-    [4, 'Amarilla parpadeando: reset', 'Torreta amarilla: reset'],
-    [7, 'Estado 7: sin dato', 'Torreta sin dato'],
-  ])('TAB_TORRETA %i se muestra como %s', async (valor, lectura, chip) => {
+    [2, 'Torreta amarilla: mantenimiento'],
+    [4, 'Torreta amarilla: reset'],
+    [7, 'Torreta sin dato'],
+  ])('TAB_TORRETA %i se muestra como %s', async (valor, chip) => {
     const respuesta = lecturasDeAhora()
     if (respuesta.ok) respuesta.lecturas[0].valor = valor
     preparar(respuesta)
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
-    expect(await screen.findByText(lectura)).toBeInTheDocument()
+    await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
     expect(screen.getByText(chip)).toBeInTheDocument()
   })
@@ -159,7 +159,8 @@ describe('PaginaGemelo en vivo', () => {
     props.obtenerLecturas.mockResolvedValue(lecturasDeAhora(0))
     await vi.advanceTimersByTimeAsync(5000)
     vi.useRealTimers()
-    expect(await screen.findByText('Roja: paro')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'vista 3D' }))
+    expect(await screen.findByText('Torreta roja: paro')).toBeInTheDocument()
   })
 })
 
@@ -169,13 +170,13 @@ describe('PaginaGemelo en simulación', () => {
     const props = preparar(lecturasDeAhora())
     await vi.advanceTimersByTimeAsync(100)
     elegir('Simulación')
-    expect(screen.getByText('Datos simulados')).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Verde (marcha)' }),
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      screen.getByRole('button', { name: 'Roja (paro)' }),
-    ).toBeInTheDocument()
+    // el selector ya dice que es simulación: sin chip de "datos simulados"
+    expect(screen.queryByText('Datos simulados')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Marcha' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Paro' })).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Paro de emergencia' }),
     ).toBeNull()
@@ -187,26 +188,28 @@ describe('PaginaGemelo en simulación', () => {
     preparar(lecturasDeAhora())
     elegir('Simulación')
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
-    elegir('Roja (paro)')
+    elegir('Paro')
     fireEvent.click(refrescar)
-    expect(screen.getByText('Torreta roja: paro')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Paro' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
     expect(
       screen.getByText('Torreta en rojo: pistones detenidos.'),
     ).toBeInTheDocument()
-    elegir('Verde (marcha)')
+    elegir('Marcha')
     fireEvent.click(refrescar)
-    expect(screen.getByText('Torreta verde: marcha')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Torreta en rojo: pistones detenidos.'),
+    ).not.toBeInTheDocument()
   })
 
   it('la torreta amarilla es mantenimiento: los pistones se detienen', async () => {
     preparar(lecturasDeAhora())
     elegir('Simulación')
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
-    elegir('Amarilla (mantenimiento)')
+    elegir('Mantenimiento')
     fireEvent.click(refrescar)
-    expect(
-      screen.getByText('Torreta amarilla: mantenimiento'),
-    ).toBeInTheDocument()
     expect(
       screen.getByText('Mantenimiento: arranque bloqueado.'),
     ).toBeInTheDocument()
@@ -228,6 +231,32 @@ describe('PaginaGemelo, vista y secuencia', () => {
     const pasos = screen.getByRole('list', { name: 'Secuencia del proceso' })
     expect(pasos.textContent).toBe(
       '1Alimentar2Inspeccionar3Fijar y marcar4Transferir5Tomar6Clasificar7Empacar',
+    )
+  })
+
+  it('las teclas 1 a 8 cambian de vista, salvo escribiendo en un campo', () => {
+    preparar(lecturasDeAhora())
+    fireEvent.keyDown(window, { key: '2' })
+    expect(screen.getByRole('button', { name: 'Planta' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.keyDown(window, { key: '8' })
+    expect(screen.getByRole('button', { name: 'Tablero' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    // en el control de la velocidad (simulación) un número no cambia la vista
+    elegir('Simulación')
+    fireEvent.keyDown(screen.getByRole('slider'), { key: '1' })
+    expect(screen.getByRole('button', { name: 'Tablero' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.keyDown(window, { key: '9' })
+    expect(screen.getByRole('button', { name: 'Tablero' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     )
   })
 
@@ -282,7 +311,6 @@ describe('PaginaGemelo, vista y secuencia', () => {
     expect(screen.getByText('Alimentador atrás')).toBeInTheDocument()
     expect(screen.getByText('Pieza en el depósito')).toBeInTheDocument()
     expect(screen.getByText('Tope baja')).toBeInTheDocument()
-    expect(screen.getAllByText('Sin pieza')).toHaveLength(2)
     // la presión de aire y la posición del carro no las manda la celda: no se muestran
     expect(screen.queryByText('Presión de aire')).not.toBeInTheDocument()
     expect(screen.queryByText('Posición del carro')).not.toBeInTheDocument()
@@ -298,7 +326,6 @@ describe('PaginaGemelo en inglés', () => {
       screen.getByRole('heading', { name: 'Digital twin' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Live data')).toBeInTheDocument()
-    expect(screen.getByText('Green: running')).toBeInTheDocument()
     expect(screen.getByText(/Last reading:/)).toBeInTheDocument()
     expect(screen.getByText('Feeder retracted')).toBeInTheDocument()
     expect(screen.getByText('Part in the hopper')).toBeInTheDocument()
@@ -315,21 +342,17 @@ describe('PaginaGemelo en inglés', () => {
     preparar(lecturasDeAhora())
     elegir('Simulation')
 
-    expect(
-      screen.getByRole('button', { name: 'Green (run)' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Red (stop)' }),
-    ).toBeInTheDocument()
-    expect(screen.getByText('Simulated data')).toBeInTheDocument()
-    expect(screen.getByText(/It only controls the pistons/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    expect(screen.getByText(/W A S D: move/)).toBeInTheDocument()
   })
 })
 
 describe('PaginaGemelo, alertas del tablero', () => {
-  it('TORRETA_REAL todavía no llega: lo dice y no alerta', async () => {
+  it('TORRETA_REAL todavía no llega: no ocupa lugar ni alerta', async () => {
     preparar(lecturasDeAhora())
-    expect(await screen.findByText('Aún no se envía')).toBeInTheDocument()
+    await screen.findByText('Datos en vivo')
+    expect(screen.queryByText('Torreta real (S7-1200)')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
