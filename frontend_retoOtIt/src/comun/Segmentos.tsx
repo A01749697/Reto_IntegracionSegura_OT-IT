@@ -26,7 +26,7 @@ export default function Segmentos<T extends string>({
             type="button"
             aria-pressed={activo}
             onClick={() => alCambiar(opcion.valor)}
-            className={`cursor-pointer rounded-md px-3.5 py-1.5 text-[12.5px] font-semibold focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
+            className={`cursor-pointer rounded-md px-3.5 py-1.5 text-[12.5px] font-semibold transition duration-200 motion-safe:active:scale-95 focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
               activo ? 'bg-texto text-fondo' : 'text-suave hover:text-texto'
             }`}
           >

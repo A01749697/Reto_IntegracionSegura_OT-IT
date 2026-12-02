@@ -148,7 +148,7 @@ describe('HistorialDisponibilidad', () => {
       },
     })
     expect(
-      await screen.findByText(/Todavía no hay lecturas para calcular/),
+      await screen.findByText(/Todavía no llegan datos/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/ %$/)).not.toBeInTheDocument()
     expect(
@@ -202,7 +202,7 @@ describe('HistorialDisponibilidad', () => {
   it('en inglés usa los textos ingleses', async () => {
     await i18n.changeLanguage('en')
     preparar()
-    expect(await screen.findByText('Availability history')).toBeInTheDocument()
+    expect(await screen.findByText('Data arrival history')).toBeInTheDocument()
     expect(screen.getByText('Longest gap')).toBeInTheDocument()
     expect(screen.getByText('Ongoing')).toBeInTheDocument()
     expect(

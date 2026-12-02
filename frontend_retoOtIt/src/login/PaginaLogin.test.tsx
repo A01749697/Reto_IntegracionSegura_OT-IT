@@ -48,7 +48,7 @@ describe('PaginaLogin', () => {
 
   it('muestra el camino de las cuatro zonas', () => {
     preparar()
-    for (const zona of ['OT', 'IDMZ', 'IT', 'Nube']) {
+    for (const zona of ['Planta', 'Zona segura', 'Oficina', 'Nube']) {
       expect(screen.getByText(zona)).toBeInTheDocument()
     }
   })

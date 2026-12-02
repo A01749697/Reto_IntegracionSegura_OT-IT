@@ -448,8 +448,8 @@ export function construirNave(escena: THREE.Scene, m: Materiales) {
     g.font = '12px Arial'
     g.fillText('AL-4417', 12, 50)
     g.fillText('PA-2208', 138, 50)
-    g.fillText('KLT', 12, 112)
-    g.fillText('KLT', 138, 112)
+    g.fillText('CAJAS', 12, 112)
+    g.fillText('CAJAS', 138, 112)
     g.fillStyle = '#e6eef3'
     g.font = '700 34px Arial'
     g.fillText(String(s.piezasAl), 12, 86)

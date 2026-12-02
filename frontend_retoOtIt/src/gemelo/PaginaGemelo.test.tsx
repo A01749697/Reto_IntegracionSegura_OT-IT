@@ -57,18 +57,13 @@ beforeEach(() => vi.clearAllMocks())
 afterEach(() => vi.useRealTimers())
 
 describe('PaginaGemelo en vivo', () => {
-  it('abre en vivo y muestra los nodos de cada estación', async () => {
+  it('abre en vivo, sin los nombres técnicos de los datos', async () => {
     preparar(lecturasDeAhora())
     expect(
       screen.getByRole('heading', { name: 'Gemelo digital' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('Datos en vivo')).toBeInTheDocument()
-    // el latido ya no tiene fila propia: solo sale en la lista del S7-1516
-    expect(screen.getAllByText('77')).toHaveLength(1)
-    expect(screen.queryByText('Latido (S7-1516)')).not.toBeInTheDocument()
-    expect(screen.getByText('TAB_PISTON_A')).toBeInTheDocument()
-    expect(screen.getByText('CONTADOR_PIEZAS')).toBeInTheDocument()
-    expect(screen.getByText(/S7-300 · garra/)).toBeInTheDocument()
+    expect(screen.queryByText(/TAB_|S7-/)).not.toBeInTheDocument()
     expect(screen.getByText(/Última lectura:/)).toBeInTheDocument()
   })
 
@@ -77,7 +72,7 @@ describe('PaginaGemelo en vivo', () => {
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
     await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
-    expect(screen.getByText('Torreta verde: marcha')).toBeInTheDocument()
+    expect(screen.getByText('Línea en marcha')).toBeInTheDocument()
   })
 
   it('la torreta real en rojo deja la celda en paro', async () => {
@@ -85,16 +80,14 @@ describe('PaginaGemelo en vivo', () => {
     const refrescar = await screen.findByRole('button', { name: 'vista 3D' })
     await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
-    expect(screen.getByText('Torreta roja: paro')).toBeInTheDocument()
-    expect(
-      screen.getByText('Torreta en rojo: pistones detenidos.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Línea detenida')).toBeInTheDocument()
+    expect(screen.getByText('La línea está detenida.')).toBeInTheDocument()
   })
 
   it.each([
-    [2, 'Torreta amarilla: mantenimiento'],
-    [4, 'Torreta amarilla: reset'],
-    [7, 'Torreta sin dato'],
+    [2, 'En mantenimiento'],
+    [4, 'Reiniciando'],
+    [7, 'Estado sin dato'],
   ])('TAB_TORRETA %i se muestra como %s', async (valor, chip) => {
     const respuesta = lecturasDeAhora()
     if (respuesta.ok) respuesta.lecturas[0].valor = valor
@@ -160,7 +153,7 @@ describe('PaginaGemelo en vivo', () => {
     await vi.advanceTimersByTimeAsync(5000)
     vi.useRealTimers()
     fireEvent.click(screen.getByRole('button', { name: 'vista 3D' }))
-    expect(await screen.findByText('Torreta roja: paro')).toBeInTheDocument()
+    expect(await screen.findByText('Línea detenida')).toBeInTheDocument()
   })
 })
 
@@ -194,13 +187,11 @@ describe('PaginaGemelo en simulación', () => {
       'aria-pressed',
       'true',
     )
-    expect(
-      screen.getByText('Torreta en rojo: pistones detenidos.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('La línea está detenida.')).toBeInTheDocument()
     elegir('Marcha')
     fireEvent.click(refrescar)
     expect(
-      screen.queryByText('Torreta en rojo: pistones detenidos.'),
+      screen.queryByText('La línea está detenida.'),
     ).not.toBeInTheDocument()
   })
 
@@ -211,7 +202,7 @@ describe('PaginaGemelo en simulación', () => {
     elegir('Mantenimiento')
     fireEvent.click(refrescar)
     expect(
-      screen.getByText('Mantenimiento: arranque bloqueado.'),
+      screen.getByText('En mantenimiento: no puede arrancar.'),
     ).toBeInTheDocument()
   })
 
@@ -306,7 +297,7 @@ describe('PaginaGemelo, vista y secuencia', () => {
 
   it('las señales empiezan sin dato de la torreta y la garra en espera', () => {
     preparar(lecturasDeAhora())
-    expect(screen.getByText('Torreta sin dato')).toBeInTheDocument()
+    expect(screen.getByText('Estado sin dato')).toBeInTheDocument()
     expect(screen.getByText('Garra en espera')).toBeInTheDocument()
     expect(screen.getByText('Alimentador atrás')).toBeInTheDocument()
     expect(screen.getByText('Pieza en el depósito')).toBeInTheDocument()
@@ -352,7 +343,7 @@ describe('PaginaGemelo, alertas del tablero', () => {
   it('TORRETA_REAL todavía no llega: no ocupa lugar ni alerta', async () => {
     preparar(lecturasDeAhora())
     await screen.findByText('Datos en vivo')
-    expect(screen.queryByText('Torreta real (S7-1200)')).not.toBeInTheDocument()
+    expect(screen.queryByText('Luces de la torre')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -368,7 +359,7 @@ describe('PaginaGemelo, alertas del tablero', () => {
       )
     preparar(respuesta)
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Torreta real (Roja: paro) distinta al tablero (Verde: marcha).',
+      'La torre de luces (Roja: paro) no coincide con el estado de la línea (Verde: marcha).',
     )
   })
 
@@ -380,7 +371,7 @@ describe('PaginaGemelo, alertas del tablero', () => {
       )
     preparar(respuesta)
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /ninguna luz o varias a la vez/,
+      /no tiene una sola luz prendida/,
     )
   })
 
@@ -469,7 +460,9 @@ describe('PaginaGemelo, pasos reales', () => {
     vi.useFakeTimers()
     preparar(lecturasDeAhora())
     await vi.advanceTimersByTimeAsync(65_000)
-    expect(screen.getByText(/Sin registros de TAB_PASO/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Todavía no se sabe qué está haciendo/),
+    ).toBeInTheDocument()
   })
 
   it('en simulación no pide pasos reales', async () => {

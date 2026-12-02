@@ -147,7 +147,7 @@ export default function MenuUsuario({
         <div
           role="menu"
           aria-label={t('menu.etiqueta')}
-          className="absolute top-[calc(100%+8px)] right-0 z-30 w-[260px] rounded-[10px] border border-linea bg-panel p-1.5 shadow-lg"
+          className="absolute top-[calc(100%+8px)] right-0 z-30 w-[260px] origin-top-right motion-safe:animate-abrir rounded-[10px] border border-linea bg-panel p-1.5 shadow-lg"
         >
           <div className="px-2.5 pt-1.5 pb-2.5">
             <p className="text-[13px] font-bold break-words">

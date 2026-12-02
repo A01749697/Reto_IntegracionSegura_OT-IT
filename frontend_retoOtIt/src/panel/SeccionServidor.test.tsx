@@ -48,10 +48,9 @@ describe('SeccionServidor', () => {
       await screen.findByRole('heading', { name: 'Servidor en la nube' }),
     ).toBeInTheDocument()
 
-    expect(screen.getByRole('progressbar', { name: 'Disco' })).toHaveAttribute(
-      'aria-valuenow',
-      '30',
-    )
+    expect(
+      screen.getByRole('progressbar', { name: 'Espacio para guardar' }),
+    ).toHaveAttribute('aria-valuenow', '30')
     expect(screen.getByText('3 GB usados de 10 GB')).toBeInTheDocument()
     expect(
       screen.getByRole('progressbar', { name: 'Memoria' }),
@@ -64,14 +63,18 @@ describe('SeccionServidor', () => {
 
   it('un disco casi lleno se marca en alerta', async () => {
     preparar(bien({ disco: { totalBytes: 10 * GB, usadoBytes: 9 * GB } }))
-    const barra = await screen.findByRole('progressbar', { name: 'Disco' })
+    const barra = await screen.findByRole('progressbar', {
+      name: 'Espacio para guardar',
+    })
     expect(barra).toHaveAttribute('aria-valuenow', '90')
     expect(barra.firstElementChild).toHaveClass('bg-alerta')
   })
 
   it('un disco con poco uso se marca en verde', async () => {
     preparar(bien())
-    const barra = await screen.findByRole('progressbar', { name: 'Disco' })
+    const barra = await screen.findByRole('progressbar', {
+      name: 'Espacio para guardar',
+    })
     expect(barra.firstElementChild).toHaveClass('bg-ok')
   })
 
@@ -86,7 +89,7 @@ describe('SeccionServidor', () => {
         },
       }),
     )
-    expect(await screen.findByText('Sin swap')).toBeInTheDocument()
+    expect(await screen.findByText('No tiene')).toBeInTheDocument()
     expect(
       screen.queryByRole('progressbar', { name: /swap/ }),
     ).not.toBeInTheDocument()

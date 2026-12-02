@@ -559,7 +559,7 @@ export default function PaginaLogin({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col gap-8 px-4 pt-6 pb-12 sm:px-0">
+      <main className="entrada mx-auto flex w-full max-w-[460px] flex-1 flex-col gap-8 px-4 pt-6 pb-12 sm:px-0">
         <div>
           <h1 className="text-[28px] leading-tight font-bold tracking-tight">
             {t(`login.encabezados.${vista}.titulo`)}

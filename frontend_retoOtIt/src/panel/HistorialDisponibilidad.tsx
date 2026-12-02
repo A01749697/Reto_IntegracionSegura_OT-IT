@@ -117,7 +117,7 @@ export default function HistorialDisponibilidad({
               type="button"
               aria-pressed={v === ventana}
               onClick={() => setVentana(v)}
-              className={`h-9 cursor-pointer px-3.5 text-[13px] font-semibold focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
+              className={`h-9 cursor-pointer px-3.5 text-[13px] font-semibold transition-colors focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
                 v === ventana
                   ? 'bg-acento text-sobre'
                   : 'text-texto hover:bg-acento/10'
@@ -188,7 +188,7 @@ export default function HistorialDisponibilidad({
                 <span
                   key={c.inicio}
                   title={`${fechaHoraCorta(c.inicio)}: ${t('estado.historial.lecturas', { count: c.lecturas })}`}
-                  className={`min-w-0 flex-1 rounded-[2px] ${FONDO[c.estado]}`}
+                  className={`min-w-0 flex-1 origin-bottom rounded-[2px] motion-safe:animate-crecer ${FONDO[c.estado]}`}
                   style={
                     c.estado === 'sin_datos'
                       ? { backgroundImage: RAYADO }
