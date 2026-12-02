@@ -553,7 +553,6 @@ export const en: Diccionario<typeof es> = {
       sin_lecturas: 'No readings yet',
       sin_conexion: 'No connection',
     },
-    datosSimulados: 'Simulated data',
     estadoCelda: {
       marcha: 'Green light: running',
       paro: 'Red light: stopped',
@@ -580,11 +579,6 @@ export const en: Diccionario<typeof es> = {
       tomar: 'The gripper picks up the part.',
       clasificar: 'The gripper drops it in its part-number chute.',
     },
-    material: {
-      al: 'AL-4417 (aluminum)',
-      pl: 'PA-2208 (polymer)',
-      ninguna: 'No part',
-    },
     secuencia: 'Process sequence',
     pasos: {
       alimentar: 'Feed',
@@ -599,8 +593,7 @@ export const en: Diccionario<typeof es> = {
     sinWebGL: 'This browser could not open the 3D view.',
     vista3d: '3D view of the sorting cell',
     paneles: {
-      lecturasVista: 'Readings and view',
-      torretaVista: 'Signal tower and view',
+      controles: 'View controls',
       senales: 'Signals',
       ocultar: 'Hide panels',
       mostrar: 'Show panels',
@@ -609,15 +602,12 @@ export const en: Diccionario<typeof es> = {
       titulo: 'Cell readings',
       sinConexion: 'The panel is not responding. Retrying.',
       sinLectura: 'No readings yet.',
-      torreta: 'Signal tower (S7-1516 panel)',
       torretaReal: 'Actual signal tower (S7-1200)',
-      torretaRealPendiente: 'Not sent yet',
       torreta_verde: 'Green: running',
       torreta_roja: 'Red: stopped',
       torreta_amarilla: 'Amber: maintenance',
       torreta_reset: 'Flashing amber: reset',
       torretaOtro: 'State {{valor}}: no data',
-      latido: 'Heartbeat (S7-1516)',
       piezasAluminio: 'AL-4417 parts',
       piezasOtras: 'PA-2208 parts',
       paso: 'S7-1516 step',
@@ -636,15 +626,12 @@ export const en: Diccionario<typeof es> = {
       nodos_other: '{{count}} nodes',
       sinDato: 'No data',
       ultima: 'Last reading: {{fecha}}',
-      nodoTorreta:
-        'Node {{nodo}}: {{verde}} green, {{amarilla}} amber, {{roja}} red, {{reset}} reset.',
     },
     torreta: {
       titulo: 'Simulated signal tower',
-      verde: 'Green (run)',
-      amarilla: 'Amber (maintenance)',
-      roja: 'Red (stop)',
-      nota: 'It only controls the pistons; the gripper works on its own.',
+      verde: 'Run',
+      amarilla: 'Maintenance',
+      roja: 'Stop',
     },
     vista: {
       titulo: 'View',
@@ -663,9 +650,8 @@ export const en: Diccionario<typeof es> = {
       titulo: 'Navigation',
       orbita: 'Orbit',
       recorrido: 'Walk',
-      ayudaOrbita:
-        'Drag to rotate and scroll to zoom. W A S D to move (click the scene first).',
-      ayudaRecorrido: 'W A S D to walk, drag to look around, Shift to run.',
+      ayudaOrbita: 'Drag: rotate · Scroll: zoom · W A S D: move',
+      ayudaRecorrido: 'W A S D: walk · Drag: look around · Shift: run',
     },
     ajustes: {
       titulo: 'Settings',
@@ -673,8 +659,6 @@ export const en: Diccionario<typeof es> = {
       etiquetas: 'Labels in the scene',
       velocidadVivo: 'Live mode runs at the cell’s pace.',
     },
-    notaEnVivo:
-      'The pistons follow the S7-1516 TAB_PASO a few seconds later. The gripper is separate: it only moves with the S7-300; if it is idle, parts pile up in the hopper. Grey part: material not counted yet.',
     pasosReales: {
       0: 'Idle',
       1: 'Start',
@@ -700,11 +684,6 @@ export const en: Diccionario<typeof es> = {
     },
     valores: {
       titulo: 'Values',
-      material: 'Part at marking',
-      materialGarra: 'Part in the gripper',
-      destinoCarro: 'Carriage target',
-      carril: 'Chute {{n}}',
-      deposito: 'Transfer point',
       piezasAl: 'Sorted AL-4417',
       piezasPl: 'Sorted PA-2208',
       cajasAl: 'AL-4417 containers',

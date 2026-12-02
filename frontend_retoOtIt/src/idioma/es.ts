@@ -549,7 +549,6 @@ export const es = {
       sin_lecturas: 'Sin lecturas todavía',
       sin_conexion: 'Sin conexión',
     },
-    datosSimulados: 'Datos simulados',
     estadoCelda: {
       marcha: 'Torreta verde: marcha',
       paro: 'Torreta roja: paro',
@@ -576,11 +575,6 @@ export const es = {
       tomar: 'La garra toma la pieza.',
       clasificar: 'La garra la deja en la canaleta de su número de parte.',
     },
-    material: {
-      al: 'AL-4417 (aluminio)',
-      pl: 'PA-2208 (polímero)',
-      ninguna: 'Sin pieza',
-    },
     secuencia: 'Secuencia del proceso',
     pasos: {
       alimentar: 'Alimentar',
@@ -595,8 +589,7 @@ export const es = {
     sinWebGL: 'Este navegador no pudo abrir la vista 3D.',
     vista3d: 'Vista 3D de la celda clasificadora',
     paneles: {
-      lecturasVista: 'Lecturas y vista',
-      torretaVista: 'Torreta y vista',
+      controles: 'Controles de la vista',
       senales: 'Señales',
       ocultar: 'Ocultar paneles',
       mostrar: 'Mostrar paneles',
@@ -605,15 +598,12 @@ export const es = {
       titulo: 'Lecturas de la celda',
       sinConexion: 'Sin respuesta del panel. Reintentando.',
       sinLectura: 'Sin lecturas todavía.',
-      torreta: 'Torreta (tablero S7-1516)',
       torretaReal: 'Torreta real (S7-1200)',
-      torretaRealPendiente: 'Aún no se envía',
       torreta_verde: 'Verde: marcha',
       torreta_roja: 'Roja: paro',
       torreta_amarilla: 'Amarilla: mantenimiento',
       torreta_reset: 'Amarilla parpadeando: reset',
       torretaOtro: 'Estado {{valor}}: sin dato',
-      latido: 'Latido (S7-1516)',
       piezasAluminio: 'Piezas AL-4417',
       piezasOtras: 'Piezas PA-2208',
       paso: 'Paso del S7-1516',
@@ -632,15 +622,12 @@ export const es = {
       nodos_other: '{{count}} nodos',
       sinDato: 'Sin dato',
       ultima: 'Última lectura: {{fecha}}',
-      nodoTorreta:
-        'Nodo {{nodo}}: {{verde}} verde, {{amarilla}} amarilla, {{roja}} roja, {{reset}} reset.',
     },
     torreta: {
       titulo: 'Torreta simulada',
-      verde: 'Verde (marcha)',
-      amarilla: 'Amarilla (mantenimiento)',
-      roja: 'Roja (paro)',
-      nota: 'Solo controla los pistones; la garra trabaja sola.',
+      verde: 'Marcha',
+      amarilla: 'Mantenimiento',
+      roja: 'Paro',
     },
     vista: {
       titulo: 'Vista',
@@ -659,10 +646,8 @@ export const es = {
       titulo: 'Navegación',
       orbita: 'Órbita',
       recorrido: 'Recorrido',
-      ayudaOrbita:
-        'Arrastra para girar y rueda para acercar. W A S D para moverte (clic en la escena primero).',
-      ayudaRecorrido:
-        'W A S D para caminar, arrastra para voltear, Shift para correr.',
+      ayudaOrbita: 'Arrastra: girar · Rueda: acercar · W A S D: moverte',
+      ayudaRecorrido: 'W A S D: caminar · Arrastra: voltear · Shift: correr',
     },
     ajustes: {
       titulo: 'Ajustes',
@@ -670,8 +655,6 @@ export const es = {
       etiquetas: 'Etiquetas en la escena',
       velocidadVivo: 'En vivo va al ritmo de la celda.',
     },
-    notaEnVivo:
-      'Los pistones siguen TAB_PASO del S7-1516 unos segundos después. La garra va aparte: solo se mueve con el S7-300; si no trabaja, las piezas se juntan en el depósito. Pieza gris: material aún sin contar.',
     pasosReales: {
       0: 'Reposo',
       1: 'Arranque',
@@ -697,11 +680,6 @@ export const es = {
     },
     valores: {
       titulo: 'Valores',
-      material: 'Pieza en el marcado',
-      materialGarra: 'Pieza en la garra',
-      destinoCarro: 'Destino del carro',
-      carril: 'Canaleta {{n}}',
-      deposito: 'Transferencia',
       piezasAl: 'Clasificadas AL-4417',
       piezasPl: 'Clasificadas PA-2208',
       cajasAl: 'Contenedores AL-4417',

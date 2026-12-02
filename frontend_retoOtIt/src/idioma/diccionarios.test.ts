@@ -73,7 +73,6 @@ describe('diccionarios', () => {
       'tablero.estados.reset',
       'tablero.pasos.nota',
       'indicadores.puntos',
-      'gemelo.valores.material',
       'gemelo.escena.etiquetas.plc',
       'gemelo.escena.etiquetas.ls1',
       'gemelo.escena.etiquetas.ls2',
