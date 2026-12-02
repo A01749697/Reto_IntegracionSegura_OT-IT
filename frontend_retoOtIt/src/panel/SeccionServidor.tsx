@@ -281,14 +281,7 @@ export default function SeccionServidor({
         </p>
       )}
 
-      {recursos && (
-        <>
-          <Medidas recursos={recursos} t={t} />
-          <p className="text-[12.5px] text-suave">
-            {t('estado.servidor.nota')}
-          </p>
-        </>
-      )}
+      {recursos && <Medidas recursos={recursos} t={t} />}
     </section>
   )
 }

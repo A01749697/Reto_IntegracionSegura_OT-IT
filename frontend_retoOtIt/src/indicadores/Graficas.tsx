@@ -108,37 +108,54 @@ export function BarrasApiladas({
   series,
   tope,
   unidad = '',
+  meta,
+  sinDatos,
   ...marco
 }: Omit<Marco, 'arriba'> & {
   series: Serie[]
   tope?: number
   unidad?: string
+  meta?: number // línea punteada
+  sinDatos?: boolean[] // tramos rayados: no es producción cero, no hubo datos
 }) {
   const n = marco.etiquetas.length
   const totales = Array.from({ length: n }, (_, i) =>
     series.reduce((suma, s) => suma + (s.valores[i] ?? 0), 0),
   )
-  const maximo = tope ?? Math.max(1, Math.ceil(Math.max(...totales)))
+  const maximo = tope ?? Math.max(1, Math.ceil(Math.max(...totales, meta ?? 0)))
   return (
     <Columnas
       {...marco}
       arriba={`${maximo}${unidad}`}
+      fondo={
+        meta !== undefined && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-aviso"
+            style={{ top: `${100 - (meta / maximo) * 100}%` }}
+          />
+        )
+      }
       columna={(i) =>
-        [...series].reverse().map((s, j) => {
-          const valor = s.valores[i] ?? 0
-          if (valor <= 0) return null
-          // solo la de hasta arriba lleva las esquinas redondeadas
-          const tope = [...series]
-            .reverse()
-            .findIndex((otra) => (otra.valores[i] ?? 0) > 0)
-          return (
-            <span
-              key={s.clase}
-              className={`w-full ${s.clase} ${j === tope ? 'rounded-t-[4px]' : ''}`}
-              style={{ height: `${(valor / maximo) * 100}%` }}
-            />
-          )
-        })
+        sinDatos?.[i] ? (
+          <span className="h-full w-full rounded-t-[4px] bg-[repeating-linear-gradient(135deg,var(--color-linea)_0_2px,transparent_2px_8px)]" />
+        ) : (
+          [...series].reverse().map((s, j) => {
+            const valor = s.valores[i] ?? 0
+            if (valor <= 0) return null
+            // solo la de hasta arriba lleva las esquinas redondeadas
+            const tope = [...series]
+              .reverse()
+              .findIndex((otra) => (otra.valores[i] ?? 0) > 0)
+            return (
+              <span
+                key={s.clase}
+                className={`w-full origin-bottom motion-safe:animate-crecer ${s.clase} ${j === tope ? 'rounded-t-[4px]' : ''}`}
+                style={{ height: `${(valor / maximo) * 100}%` }}
+              />
+            )
+          })
+        )
       }
     />
   )

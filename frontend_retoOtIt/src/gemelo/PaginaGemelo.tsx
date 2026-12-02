@@ -35,7 +35,7 @@ import {
   type Instantanea,
   type Modo,
 } from './gemelo'
-import { ESTACIONES, ESTADOS_TORRETA, NODOS, NODOS_EMPUJADOR } from './nodos'
+import { ESTADOS_TORRETA, NODOS, NODOS_EMPUJADOR } from './nodos'
 import {
   CLAVES_PASOS,
   ENTRADAS,
@@ -264,7 +264,6 @@ function ListaSenales({
             <span className="sr-only">
               {i[clave] ? t('gemelo.encendida') : t('gemelo.apagada')}
             </span>
-            <span className="text-[11px] text-suave">{clave}</span>
           </li>
         ))}
       </ul>
@@ -428,27 +427,6 @@ function LecturasReales({
           ],
         ]}
       />
-      <div className="flex flex-col gap-1.5">
-        {ESTACIONES.map((estacion) => {
-          const nodos = lecturas.estaciones[estacion]
-          return (
-            <details key={estacion} className="text-[12.5px]">
-              <summary className="cursor-pointer text-suave">
-                {t(`gemelo.lecturas.estaciones.${estacion}`)} ·{' '}
-                {t('gemelo.lecturas.nodos', { count: nodos.length })}
-              </summary>
-              <dl className="mt-1 flex max-h-40 flex-col gap-0.5 overflow-y-auto pl-2">
-                {nodos.map(({ nodo, valor }) => (
-                  <div key={nodo} className="flex justify-between gap-3">
-                    <dt className="truncate text-suave">{nodo}</dt>
-                    <dd className="font-bold tabular-nums">{valor}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
-          )
-        })}
-      </div>
       <p className="text-[12px] leading-snug text-suave">
         {t('gemelo.lecturas.ultima', { fecha: fechaHora(lecturas.ultima) })}
       </p>
@@ -750,7 +728,7 @@ export default function PaginaGemelo({
             <li
               key={clave}
               aria-current={activo ? 'step' : undefined}
-              className={`flex shrink-0 items-baseline gap-2 border-b-[3px] px-3.5 py-2.5 text-[12.5px] whitespace-nowrap ${
+              className={`flex shrink-0 items-baseline gap-2 border-b-[3px] px-3.5 py-2.5 text-[12.5px] whitespace-nowrap transition-colors duration-300 ${
                 activo
                   ? 'border-acento bg-acento/10 font-bold text-texto'
                   : 'border-transparent text-suave'

@@ -75,9 +75,9 @@ beforeEach(() => vi.clearAllMocks())
 describe('PaginaEstado', () => {
   it('muestra las cuatro tarjetas cuando todo está bien', async () => {
     preparar({ ok: true, estado: estadoBase })
-    expect(await screen.findByText('API del panel')).toBeInTheDocument()
-    expect(screen.getByText('Base de datos del panel')).toBeInTheDocument()
-    expect(screen.getByText('Base de datos de lecturas')).toBeInTheDocument()
+    expect(await screen.findByText('Panel')).toBeInTheDocument()
+    expect(screen.getByText('Datos del panel')).toBeInTheDocument()
+    expect(screen.getByText('Datos de las máquinas')).toBeInTheDocument()
     expect(screen.getByText('Llegada de datos')).toBeInTheDocument()
     expect(screen.getAllByText('Responde')).toHaveLength(3)
     expect(screen.getByText('Al día')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('PaginaEstado', () => {
     })
     expect(await screen.findByText('Sin lecturas todavía')).toBeInTheDocument()
     expect(
-      screen.getByText(/Cuando el agente empiece a mandar datos/),
+      screen.getByText(/Cuando la planta empiece a mandar datos/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
@@ -125,7 +125,7 @@ describe('PaginaEstado', () => {
 
   it('vuelve a consultar con Actualizar', async () => {
     const props = preparar({ ok: true, estado: estadoBase })
-    await screen.findByText('API del panel')
+    await screen.findByText('Panel')
     fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }))
     await waitFor(() => expect(props.obtener).toHaveBeenCalledTimes(2))
   })
@@ -146,7 +146,7 @@ describe('PaginaEstado', () => {
     const props = preparar({ ok: true, estado: estadoBase })
     expect(
       await screen.findByRole('heading', {
-        name: 'Historial de disponibilidad',
+        name: 'Historial de llegada de datos',
       }),
     ).toBeInTheDocument()
     expect(props.obtenerDisponibilidad).toHaveBeenCalledWith('24h')
@@ -163,7 +163,7 @@ describe('PaginaEstado', () => {
 
   it('si falla el historial el resto del estado sigue visible', async () => {
     preparar({ ok: true, estado: estadoBase }, { ok: false, motivo: 'fallo' })
-    expect(await screen.findByText('API del panel')).toBeInTheDocument()
+    expect(await screen.findByText('Panel')).toBeInTheDocument()
     expect(
       await screen.findByText('No se pudo cargar el historial.'),
     ).toBeInTheDocument()
@@ -176,9 +176,7 @@ describe('PaginaEstado, detalles de las tarjetas', () => {
     expect(
       await screen.findByText('Cuentas, sesiones y bitácora'),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Lecturas que manda el agente IT'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Lo que manda la planta')).toBeInTheDocument()
     expect(screen.getByText('Última lectura hace 12 s')).toBeInTheDocument()
   })
 
@@ -194,7 +192,7 @@ describe('PaginaEstado, detalles de las tarjetas', () => {
 
   it('sin la función del servidor no muestra esa sección', async () => {
     preparar({ ok: true, estado: estadoBase })
-    await screen.findByText('API del panel')
+    await screen.findByText('Panel')
     expect(
       screen.queryByRole('heading', { name: 'Servidor en la nube' }),
     ).not.toBeInTheDocument()

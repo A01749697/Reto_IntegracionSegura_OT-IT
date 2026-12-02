@@ -90,7 +90,7 @@ describe('PaginaBitacora', () => {
     })
     expect(await screen.findByText('tipo_nuevo')).toBeInTheDocument()
     expect(screen.getByText('Sin correo')).toBeInTheDocument()
-    expect(screen.getByText('Sin IP')).toBeInTheDocument()
+    expect(screen.getByText('Sin dirección')).toBeInTheDocument()
   })
 
   it('avisa cuando no hay eventos', async () => {
@@ -170,7 +170,7 @@ describe('PaginaBitacora', () => {
     ['cuenta_desbloqueada', 'Cuenta desbloqueada'],
     ['rol_cambiado', 'Cuenta promovida a administrador'],
     ['contrasena_cambiada', 'Cambió su contraseña desde Mi cuenta'],
-    ['bitacora_exportada', 'Descargó la bitácora en CSV'],
+    ['bitacora_exportada', 'Descargó la bitácora'],
     ['datos_cuentas_consultadas', 'Consultó la tabla de cuentas en Datos'],
     ['datos_bitacora_consultada', 'Consultó la tabla de bitácora en Datos'],
   ])('describe el evento %s sin marcarlo como alerta', async (tipo, texto) => {
@@ -200,7 +200,7 @@ describe('PaginaBitacora', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Alertas' }))
       await screen.findByText('No hay alertas registradas.')
 
-      fireEvent.click(screen.getByRole('button', { name: 'Descargar CSV' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Descargar archivo' }))
 
       await waitFor(() => expect(props.descargar).toHaveBeenCalledTimes(1))
       expect(props.exportar).toHaveBeenCalledWith('alertas')
@@ -220,7 +220,7 @@ describe('PaginaBitacora', () => {
         truncado: true,
       })
       await screen.findByText('Todavía no hay eventos registrados.')
-      fireEvent.click(screen.getByRole('button', { name: 'Descargar CSV' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Descargar archivo' }))
       expect(await screen.findByRole('status')).toHaveTextContent(
         'Solo incluye los 5000 eventos más recientes',
       )
@@ -231,7 +231,7 @@ describe('PaginaBitacora', () => {
       const props = preparar({ ok: true, eventos: [], hayMas: false })
       props.exportar.mockResolvedValue({ ok: false, motivo: 'fallo' })
       await screen.findByText('Todavía no hay eventos registrados.')
-      fireEvent.click(screen.getByRole('button', { name: 'Descargar CSV' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Descargar archivo' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'No se pudo descargar el archivo',
       )
@@ -242,7 +242,7 @@ describe('PaginaBitacora', () => {
       const props = preparar({ ok: true, eventos: [], hayMas: false })
       props.exportar.mockResolvedValue({ ok: false, motivo: 'sesion' })
       await screen.findByText('Todavía no hay eventos registrados.')
-      fireEvent.click(screen.getByRole('button', { name: 'Descargar CSV' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Descargar archivo' }))
       await waitFor(() => expect(props.sesionCaducada).toHaveBeenCalledTimes(1))
     })
   })
@@ -258,7 +258,7 @@ describe('PaginaBitacora, tabla', () => {
     expect(
       await screen.findByRole('columnheader', { name: 'Evento' }),
     ).toBeInTheDocument()
-    for (const titulo of ['Cuenta', 'IP', 'Fecha y hora']) {
+    for (const titulo of ['Cuenta', 'Desde dónde', 'Fecha y hora']) {
       expect(
         screen.getByRole('columnheader', { name: titulo }),
       ).toBeInTheDocument()

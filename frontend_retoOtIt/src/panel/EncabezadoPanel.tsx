@@ -68,7 +68,7 @@ export default function EncabezadoPanel({
                   type="button"
                   aria-current={activa ? 'page' : undefined}
                   onClick={() => irA(seccion)}
-                  className={`h-[52px] shrink-0 cursor-pointer border-b-[3px] px-3.5 text-[13.5px] focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
+                  className={`h-[52px] shrink-0 cursor-pointer border-b-[3px] px-3.5 text-[13.5px] transition-colors duration-200 focus-visible:ring-[3px] focus-visible:ring-acento/45 focus-visible:outline-none ${
                     activa
                       ? 'border-acento font-bold text-texto'
                       : 'border-transparent font-medium text-suave hover:text-texto'

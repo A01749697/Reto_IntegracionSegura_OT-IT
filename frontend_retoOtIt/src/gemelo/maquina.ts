@@ -302,10 +302,10 @@ function resguardo(R: THREE.Group, m: Materiales) {
     g.fillRect(0, 0, 12, 102)
     g.fillStyle = '#f4f6f7'
     g.font = '700 40px Arial'
-    g.fillText('LÍNEA 3 · MARCADO DMC', 32, 46)
+    g.fillText('LÍNEA 3 · MARCADO', 32, 46)
     g.fillStyle = '#9fb0bd'
     g.font = '500 24px Arial'
-    g.fillText('ESTACIÓN MT-03  ·  TRAZABILIDAD POR PIEZA', 32, 82)
+    g.fillText('ESTACIÓN MT-03  ·  SEGUIMIENTO POR PIEZA', 32, 82)
   })
   placa.position.set(-1.1, y1 + 0.11, Z + 0.004)
   R.add(placa)

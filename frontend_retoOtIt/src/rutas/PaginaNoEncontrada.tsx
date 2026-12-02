@@ -9,7 +9,7 @@ type Props = {
 export default function PaginaNoEncontrada({ irAlInicio }: Props) {
   const { t } = useTranslation()
   return (
-    <main className="flex w-full flex-col items-start gap-4 px-4 py-12 sm:px-6">
+    <main className="entrada flex w-full flex-col items-start gap-4 px-4 py-12 sm:px-6">
       <p
         aria-hidden="true"
         className="text-[56px] leading-none font-bold text-acento"

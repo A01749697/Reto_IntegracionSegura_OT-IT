@@ -57,11 +57,17 @@ export function Ahora({ lecturas }: { lecturas: Lecturas }) {
       className="flex flex-wrap items-center gap-x-4 gap-y-1.5"
     >
       <span
-        className={`rounded-md border px-2.5 py-1 text-[12px] font-bold tracking-wide ${LETRERO[estado]}`}
+        className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-[12px] font-bold tracking-wide ${LETRERO[estado]}`}
       >
-        {t(`tablero.estadoCelda.${estado}`)}
-        {estado === 'falla' &&
-          ` · ${t('tablero.codigoFalla', { codigo: ahora[NODO.codFalla] ?? 0 })}`}
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 rounded-full bg-current motion-safe:animate-pulse"
+        />
+        <span>
+          {t(`tablero.estadoCelda.${estado}`)}
+          {estado === 'falla' &&
+            ` · ${t('tablero.codigoFalla', { codigo: ahora[NODO.codFalla] ?? 0 })}`}
+        </span>
       </span>
       <span className="text-[13px] text-suave">
         {t('tablero.paso')}{' '}

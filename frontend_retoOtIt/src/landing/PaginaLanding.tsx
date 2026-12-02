@@ -46,7 +46,7 @@ export default function PaginaLanding({ irLogin, irCrear }: Props) {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col px-4 pt-10 pb-12 sm:px-7 sm:pt-14">
+      <main className="entrada mx-auto flex w-full max-w-[1040px] flex-1 flex-col px-4 pt-10 pb-12 sm:px-7 sm:pt-14">
         <h1 className="max-w-[22ch] text-[30px] leading-[1.14] font-bold tracking-[-0.025em] sm:text-[40px]">
           {t('landing.titulo')}
         </h1>

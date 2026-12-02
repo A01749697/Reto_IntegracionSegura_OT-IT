@@ -17,6 +17,9 @@ export type Tramo = {
 
 export type Cubeta = 'hora' | 'dia'
 
+// Las estaciones con indicadores: el tablero neumático y la clasificadora.
+export type EstacionIndicadores = 'S7-1500' | 'S7-300'
+
 // Cada vez que se activó TAB_FALLA, con el código que tenía TAB_COD_FALLA.
 export type EventoFalla = { ts: string; codigo: number | null }
 
@@ -60,12 +63,14 @@ export async function obtenerIndicadores(
   desde: Date,
   hasta: Date,
   cubeta: Cubeta,
+  estacion: EstacionIndicadores = 'S7-1500',
 ): Promise<ResultadoIndicadores> {
   const consulta = new URLSearchParams({
     desde: desde.toISOString(),
     hasta: hasta.toISOString(),
     cubeta,
   })
+  if (estacion !== 'S7-1500') consulta.set('estacion', estacion)
   try {
     const { estado, datos } = await llamar(
       'GET',

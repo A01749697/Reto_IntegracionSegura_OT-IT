@@ -6,7 +6,7 @@ import {
   validarConsultaHistorial,
   validarConsultaIndicadores,
 } from '../esquemas/lecturas.esquema'
-import type { PlcHistorian } from '../configuracion/historian'
+import { esPlcHistorian, type PlcHistorian } from '../configuracion/historian'
 import type {
   Cambio,
   FiltrosHistorial,
@@ -57,15 +57,36 @@ type Dependencias = {
   ahora?: () => number
 }
 
-// Los nodos del S7-1516 de los que salen los indicadores (los mismos que usa el gemelo).
-const NODOS_INDICADORES: Record<keyof Series, string> = {
-  aluminio: 'TAB_ALUMINIO',
-  otras: 'TAB_OTRAS',
-  pasos: 'TAB_PASO',
-  torreta: 'TAB_TORRETA',
-  latido: 'LATIDO',
-  falla: 'TAB_FALLA',
-  codFalla: 'TAB_COD_FALLA',
+// Los nodos de los que salen los indicadores de cada estación (los mismos que usa el gemelo).
+// La clasificadora (S7-300) no manda marcha ni paro: de ella solo se cuentan piezas.
+const NODOS_INDICADORES: Partial<
+  Record<PlcHistorian, Partial<Record<keyof Series, string>>>
+> = {
+  'S7-1500': {
+    aluminio: 'TAB_ALUMINIO',
+    otras: 'TAB_OTRAS',
+    pasos: 'TAB_PASO',
+    torreta: 'TAB_TORRETA',
+    latido: 'LATIDO',
+    falla: 'TAB_FALLA',
+    codFalla: 'TAB_COD_FALLA',
+  },
+  'S7-300': { aluminio: 'PIEZAS_ALUMINIO', otras: 'PIEZAS_OTRAS' },
+}
+
+// Separa la estación (opcional; sin ella, el tablero neumático) del resto de la consulta.
+function separarEstacion(consulta: unknown): {
+  estacion: unknown
+  resto: unknown
+} {
+  if (
+    typeof consulta !== 'object' ||
+    consulta === null ||
+    !Object.hasOwn(consulta, 'estacion')
+  )
+    return { estacion: 'S7-1500', resto: consulta }
+  const { estacion, ...resto } = consulta as Record<string, unknown>
+  return { estacion, resto }
 }
 
 export function crearServicioLecturas({
@@ -93,27 +114,42 @@ export function crearServicioLecturas({
 
     // Producción, uso del tiempo y ciclos por tramo, calculados con todos los cambios.
     async indicadores(consulta: unknown): Promise<ResultadoIndicadores> {
-      const validacion = validarConsultaIndicadores(consulta, {
+      const { estacion, resto } = separarEstacion(consulta)
+      const nodos = esPlcHistorian(estacion)
+        ? NODOS_INDICADORES[estacion]
+        : undefined
+      if (!esPlcHistorian(estacion) || !nodos)
+        return { ok: false, error: 'estacion debe ser S7-1500 o S7-300' }
+      const validacion = validarConsultaIndicadores(resto, {
         maximoDias: seguridad.lecturas.maximoDiasIndicadores,
         maximoCubetas: seguridad.lecturas.maximoCubetasIndicadores,
       })
       if (!validacion.ok) return validacion
       const { desde, hasta, cubetaSegundos } = validacion.consulta
-      const claves = Object.keys(NODOS_INDICADORES) as (keyof Series)[]
+      const claves = Object.keys(nodos) as (keyof Series)[]
       const leidas = await Promise.all(
         claves.map((clave) =>
           obtenerSerie(
-            'S7-1500',
-            NODOS_INDICADORES[clave],
+            estacion,
+            nodos[clave] as string,
             desde,
             hasta,
             seguridad.lecturas.maximoPuntosIndicadores,
           ),
         ),
       )
-      const series = Object.fromEntries(
-        claves.map((clave, i) => [clave, leidas[i]?.puntos ?? []]),
-      ) as Series
+      const series: Series = {
+        aluminio: [],
+        otras: [],
+        pasos: [],
+        torreta: [],
+        latido: [],
+        falla: [],
+        codFalla: [],
+        ...Object.fromEntries(
+          claves.map((clave, i) => [clave, leidas[i]?.puntos ?? []]),
+        ),
+      }
       const cubetas = calcularIndicadores(series, {
         desde,
         hasta,

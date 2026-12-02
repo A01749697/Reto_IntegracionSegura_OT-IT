@@ -9,7 +9,7 @@ describe('CaminoZonas', () => {
     (tamano) => {
       render(<CaminoZonas tamano={tamano} />)
       const camino = screen.getByRole('img', { name: /Camino de los datos/ })
-      const nombres = ['OT', 'IDMZ', 'IT', 'Nube']
+      const nombres = ['Planta', 'Zona segura', 'Oficina', 'Nube']
       const texto = camino.textContent ?? ''
       let desde = 0
       for (const nombre of nombres) {
@@ -22,8 +22,8 @@ describe('CaminoZonas', () => {
 
   it('dice dónde vive cada zona', () => {
     render(<CaminoZonas tamano="grande" />)
-    expect(screen.getByText('Planta y PLC')).toBeInTheDocument()
-    expect(screen.getByText('Servidor en AWS')).toBeInTheDocument()
+    expect(screen.getByText('Máquinas')).toBeInTheDocument()
+    expect(screen.getByText('Servidor en internet')).toBeInTheDocument()
   })
 })
 
@@ -33,7 +33,7 @@ describe('CaminoZonas en inglés', () => {
     render(<CaminoZonas tamano="grande" />)
     expect(screen.getByRole('img', { name: /Data path/ })).toBeInTheDocument()
     expect(screen.getByText('Cloud')).toBeInTheDocument()
-    expect(screen.getByText('Plant and PLCs')).toBeInTheDocument()
+    expect(screen.getByText('Machines')).toBeInTheDocument()
     expect(screen.queryByText('Nube')).not.toBeInTheDocument()
   })
 })

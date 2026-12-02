@@ -430,7 +430,7 @@ describe('App con sesión', () => {
     await screen.findByRole('heading', { name: 'Inicio' })
     irA('Estado')
     await screen.findByRole('heading', { name: 'Estado del sistema' })
-    await screen.findByText('API del panel')
+    await screen.findByText('Panel')
     expect(
       screen.queryByRole('heading', { name: 'Servidor en la nube' }),
     ).not.toBeInTheDocument()
