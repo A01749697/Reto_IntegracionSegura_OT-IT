@@ -39,6 +39,7 @@ import PaginaAyuda from './panel/PaginaAyuda'
 import PaginaBitacora from './panel/PaginaBitacora'
 import PaginaDatos from './panel/PaginaDatos'
 import { descargarArchivo } from './panel/descarga'
+import { obtenerConexion } from './panel/apiConexion'
 import PaginaEstado from './panel/PaginaEstado'
 import PaginaInicio from './panel/PaginaInicio'
 import PaginaMiCuenta from './panel/PaginaMiCuenta'
@@ -219,6 +220,7 @@ function Contenido() {
       <PaginaEstado
         obtener={obtenerEstado}
         obtenerDisponibilidad={obtenerDisponibilidad}
+        obtenerConexion={obtenerConexion}
         obtenerServidor={esAdmin ? obtenerServidor : undefined}
         sesionCaducada={alCaducarSesion}
       />

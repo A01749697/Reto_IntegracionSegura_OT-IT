@@ -30,6 +30,11 @@ export const seguridad = {
     maximoPuntosIndicadores: 300_000,
     maximoDiasIndicadores: 93,
     maximoCubetasIndicadores: 100,
+    // LATIDO llega cada 10 s: a los indicadores les basta uno por minuto
+    muestreoLatidoSegundos: 60,
+    // sin latido en este tiempo (tres perdidos y un margen) se perdió la comunicación
+    latidoPerdidoSegundos: 40,
+    maximoCortes: 20,
     // cambios para el gemelo: lo más que se entrega por consulta y cuántos nodos se piden
     maximoCambios: 2000,
     maximoNodosCambios: 40,

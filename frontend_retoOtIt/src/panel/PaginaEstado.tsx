@@ -14,7 +14,9 @@ import type {
 } from './apiSistema'
 import HistorialDisponibilidad from './HistorialDisponibilidad'
 import MarcoPanel from './MarcoPanel'
+import SeccionConexion from './SeccionConexion'
 import SeccionServidor from './SeccionServidor'
+import type { ResultadoConexion, VentanaConexion } from './apiConexion'
 import { fechaHora, hace } from './tiempo'
 
 type Props = {
@@ -22,6 +24,7 @@ type Props = {
   obtenerDisponibilidad: (
     ventana: VentanaDisponibilidad,
   ) => Promise<ResultadoDisponibilidad>
+  obtenerConexion?: (ventana: VentanaConexion) => Promise<ResultadoConexion>
   // Solo se pasa cuando la persona es administradora: es lo que muestra la sección del servidor.
   obtenerServidor?: () => Promise<ResultadoServidor>
   sesionCaducada: () => void
@@ -100,6 +103,7 @@ type Carga = { version: number; estado: EstadoSistema | null }
 export default function PaginaEstado({
   obtener,
   obtenerDisponibilidad,
+  obtenerConexion,
   obtenerServidor,
   sesionCaducada,
 }: Props) {
@@ -189,6 +193,13 @@ export default function PaginaEstado({
               obtener={obtenerServidor}
               sesionCaducada={sesionCaducada}
               recarga={version}
+            />
+          )}
+
+          {obtenerConexion && (
+            <SeccionConexion
+              obtener={obtenerConexion}
+              sesionCaducada={sesionCaducada}
             />
           )}
 

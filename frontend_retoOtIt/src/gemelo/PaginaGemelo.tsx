@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next'
 import { TARJETA } from '../comun/estilos'
 import Segmentos from '../comun/Segmentos'
 import MarcoPanel from '../panel/MarcoPanel'
-import { fechaHora } from '../panel/tiempo'
+import { duracion, fechaHora } from '../panel/tiempo'
 import type {
   PuntoHistorial,
   ResultadoCambios,
@@ -20,6 +20,9 @@ import {
   type Contadores,
   type Enlace,
   type LecturasCelda,
+  latidoDetenido,
+  vigilarLatido,
+  type VigiaLatido,
 } from './enVivo'
 import {
   crearGemelo,
@@ -500,6 +503,10 @@ export default function PaginaGemelo({
   const [navegacion, setNavegacion] = useState<ModoNavegacion>('orbita')
   const [conEtiquetas, setConEtiquetas] = useState(true)
   const [conPaneles, setConPaneles] = useState(true)
+  // en vivo: cuánto lleva la línea sin dar señales de vida (null: está conectada)
+  const [segundosSinLatido, setSegundosSinLatido] = useState<number | null>(
+    null,
+  )
   const [velocidad, setVelocidad] = useState(1)
   const [torretaSimulada, setTorretaSimulada] = useState<Torreta>('verde')
   const marco = useRef<HTMLDivElement>(null)
@@ -511,6 +518,7 @@ export default function PaginaGemelo({
     if (modo !== 'vivo') return
     let vigente = true
     let contadores: Contadores | null = null
+    let vigia: VigiaLatido | null = null
     let ultimoPaso: string | null = null // ts del último TAB_PASO recibido
     let cambioLocal = Date.now() // hora del navegador del último cambio nuevo
     let quieto: string | null | undefined = undefined
@@ -591,6 +599,8 @@ export default function PaginaGemelo({
         }
         const ahora = Date.now()
         const lecturas = resumirLecturas(resultado.lecturas)
+        vigia = vigilarLatido(vigia, lecturas.latido, ahora)
+        setSegundosSinLatido(latidoDetenido(vigia, ahora))
         // cada pieza que contó el S7-1516 entra al gemelo con su material real
         const conteo = piezasNuevas(contadores, lecturas)
         contadores = conteo.contadores
@@ -654,6 +664,7 @@ export default function PaginaGemelo({
     ponerModo(gemelo, nuevo)
     setTorretaSimulada('verde')
     setConsulta({ enlace: 'conectando', lecturas: null })
+    setSegundosSinLatido(null)
     setPasoQuieto(undefined)
     setModo(nuevo)
   }
@@ -668,6 +679,11 @@ export default function PaginaGemelo({
   const torreta = chipTorreta(i, t)
   const garra = chipGarra(i, t)
   const enlace = ENLACES[consulta.enlace]
+  // si el que no responde es el panel, eso es lo que se dice
+  const sinComunicacion =
+    enVivo &&
+    segundosSinLatido !== null &&
+    (consulta.enlace === 'en_vivo' || consulta.enlace === 'atrasado')
 
   return (
     <MarcoPanel titulo={t('gemelo.titulo')}>
@@ -706,8 +722,12 @@ export default function PaginaGemelo({
           )}
         </span>
         {enVivo && (
-          <span className={`${CHIP} ${enlace}`}>
-            {t(`gemelo.enlaces.${consulta.enlace}`)}
+          <span
+            className={`${CHIP} ${sinComunicacion ? ENLACES.atrasado : enlace}`}
+          >
+            {sinComunicacion
+              ? t('gemelo.enlaces.sin_comunicacion')
+              : t(`gemelo.enlaces.${consulta.enlace}`)}
           </span>
         )}
         <p className="min-w-0 basis-full text-[14px] text-suave xl:basis-auto">
@@ -763,6 +783,20 @@ export default function PaginaGemelo({
               alRefrescar={refrescar}
             />
           </Suspense>
+          {sinComunicacion && (
+            <p
+              role="status"
+              data-obstaculo
+              className="absolute top-3 left-1/2 w-max max-w-[min(26rem,calc(100%-1.5rem))] -translate-x-1/2 rounded-lg border border-alerta/60 bg-panel/95 px-4 py-2 text-center text-[13px] font-semibold text-alerta backdrop-blur"
+            >
+              {t('gemelo.sinComunicacion', {
+                tiempo:
+                  segundosSinLatido < 60
+                    ? `${segundosSinLatido} s`
+                    : duracion(segundosSinLatido),
+              })}
+            </p>
+          )}
           <div
             data-obstaculo
             role="group"

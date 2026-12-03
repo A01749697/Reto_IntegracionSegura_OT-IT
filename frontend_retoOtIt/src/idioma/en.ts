@@ -239,6 +239,18 @@ export const en: Diccionario<typeof es> = {
     },
   },
   estado: {
+    conexion: {
+      titulo: 'Connection to the line',
+      subtitulo: 'Whether the line is sending data right now',
+      periodo: 'Connection period',
+      error: 'Could not check the connection.',
+      nunca: 'No signal has arrived from the line yet.',
+      si: 'Connected',
+      no: 'No communication',
+      ultima: 'Last signal: {{tiempo}} ago',
+      tiempo: 'Time connected:',
+      cortes: 'Interruptions:',
+    },
     titulo: 'System status',
     error: 'Could not check the status. Try again.',
     responde: 'Responding',
@@ -599,10 +611,13 @@ export const en: Diccionario<typeof es> = {
     },
   },
   gemelo: {
+    sinComunicacion:
+      'No communication with the line for {{tiempo}}. Showing the last data received.',
     titulo: 'Digital twin',
     fuente: 'Data source',
     modos: { vivo: 'Live', simulacion: 'Simulation' },
     enlaces: {
+      sin_comunicacion: 'No communication',
       conectando: 'Connecting...',
       en_vivo: 'Live data',
       atrasado: 'Readings delayed',

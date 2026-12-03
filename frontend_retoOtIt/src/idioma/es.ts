@@ -235,6 +235,18 @@ export const es = {
     },
   },
   estado: {
+    conexion: {
+      titulo: 'Conexión con la línea',
+      subtitulo: 'Si la línea está mandando datos ahora mismo',
+      periodo: 'Periodo de la conexión',
+      error: 'No se pudo consultar la conexión.',
+      nunca: 'Todavía no ha llegado ninguna señal de la línea.',
+      si: 'Conectada',
+      no: 'Sin comunicación',
+      ultima: 'Última señal: hace {{tiempo}}',
+      tiempo: 'Tiempo conectada:',
+      cortes: 'Cortes:',
+    },
     titulo: 'Estado del sistema',
     error: 'No se pudo consultar el estado. Inténtalo otra vez.',
     responde: 'Responde',
@@ -597,10 +609,13 @@ export const es = {
     },
   },
   gemelo: {
+    sinComunicacion:
+      'Sin comunicación con la línea desde hace {{tiempo}}. Se muestra lo último que llegó.',
     titulo: 'Gemelo digital',
     fuente: 'Fuente de datos',
     modos: { vivo: 'En vivo', simulacion: 'Simulación' },
     enlaces: {
+      sin_comunicacion: 'Sin comunicación',
       conectando: 'Conectando...',
       en_vivo: 'Datos en vivo',
       atrasado: 'Lecturas atrasadas',

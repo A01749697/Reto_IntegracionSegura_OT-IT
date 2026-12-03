@@ -99,8 +99,9 @@ export function compararTorreta(
   return lecturas.torretaReal === lecturas.torreta ? 'coincide' : 'distinta'
 }
 
-// El latido no tiene ritmo exacto: la alarma es "no cambió en tanto tiempo".
-export const SEGUNDOS_LATIDO = 15
+// El latido llega cada 10 s: si no cambia en este tiempo (tres perdidos y un margen), se
+// perdió la comunicación con la línea. Solo se avisa: los pistones no dependen de él.
+export const SEGUNDOS_LATIDO = 40
 
 // Último valor del latido y desde cuándo (reloj del navegador) no cambia.
 export type VigiaLatido = { valor: number; desde: number }

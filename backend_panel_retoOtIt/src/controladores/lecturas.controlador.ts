@@ -31,6 +31,21 @@ export function crearControladorLecturas(servicio: ServicioLecturas) {
       })
     },
 
+    async conexion(req: Request, res: Response) {
+      const resultado = await servicio.conexion(req.query)
+      if (!resultado.ok) {
+        res.status(400).json({ error: resultado.error })
+        return
+      }
+      res.json({
+        conectada: resultado.conectada,
+        segundos: resultado.segundos,
+        porcentaje: resultado.porcentaje,
+        total: resultado.total,
+        cortes: resultado.cortes,
+      })
+    },
+
     async cambios(req: Request, res: Response) {
       const resultado = await servicio.cambios(req.query)
       if (!resultado.ok) {
