@@ -207,6 +207,8 @@ export async function obtenerSerie(
   desde: Date,
   hasta: Date,
   limite: number,
+  // con valor: a lo más un punto (el último) de cada tramo de estos segundos
+  cadaSegundos?: number,
 ): Promise<Serie> {
   const tabla = TABLAS_POR_PLC[plc]
   const resultado = await pool.query<{
@@ -217,9 +219,22 @@ export async function obtenerSerie(
     `(SELECT ts_plc AS ts, valor, true AS antes FROM ${tabla}
        WHERE nodo = $1 AND ts_plc < $2 ORDER BY ts_plc DESC LIMIT 1)
      UNION ALL
-     (SELECT ts_plc AS ts, valor, false AS antes FROM ${tabla}
-       WHERE nodo = $1 AND ts_plc >= $2 AND ts_plc <= $3 ORDER BY ts_plc LIMIT $4)`,
-    [nodo, desde.toISOString(), hasta.toISOString(), limite],
+     ${
+       cadaSegundos === undefined
+         ? `(SELECT ts_plc AS ts, valor, false AS antes FROM ${tabla}
+       WHERE nodo = $1 AND ts_plc >= $2 AND ts_plc <= $3 ORDER BY ts_plc LIMIT $4)`
+         : `(SELECT max(ts_plc) AS ts, '1'::text AS valor, false AS antes FROM ${tabla}
+       WHERE nodo = $1 AND ts_plc >= $2 AND ts_plc <= $3
+       GROUP BY floor(extract(epoch FROM ts_plc) / $5::double precision)
+       ORDER BY 1 LIMIT $4)`
+     }`,
+    [
+      nodo,
+      desde.toISOString(),
+      hasta.toISOString(),
+      limite,
+      ...(cadaSegundos === undefined ? [] : [cadaSegundos]),
+    ],
   )
   const puntos: PuntoHistorial[] = []
   for (const fila of resultado.rows) {
@@ -229,6 +244,72 @@ export async function obtenerSerie(
   puntos.sort((a, b) => a.ts.getTime() - b.ts.getTime())
   const enVentana = resultado.rows.filter((f) => !f.antes).length
   return { puntos, truncado: enVentana >= limite }
+}
+
+export type Corte = { desde: Date; hasta: Date }
+
+export type Latidos = {
+  primero: Date | null // el primero de la ventana (o su inicio, si ya venía latiendo)
+  ultimo: Date | null
+  segundos: number | null // hace cuánto se guardó el último (reloj de la base)
+  cortes: Corte[] // los más recientes
+  totalCortes: number
+  segundosCortados: number
+}
+
+// Los huecos entre latidos desde una fecha: cada uno de más de `limite` segundos es un corte.
+export async function obtenerLatidos(
+  pool: Pool,
+  plc: PlcHistorian,
+  nodo: string,
+  desde: Date,
+  limite: number,
+  maximo: number,
+): Promise<Latidos> {
+  const tabla = TABLAS_POR_PLC[plc]
+  // incluye el último latido antes de la ventana, recortado a su inicio
+  const latidos = `
+    SELECT GREATEST(ts_plc, $2::timestamptz) AS t FROM (
+      (SELECT ts_plc FROM ${tabla} WHERE nodo = $1 AND ts_plc < $2::timestamptz
+       ORDER BY ts_plc DESC LIMIT 1)
+      UNION ALL
+      SELECT ts_plc FROM ${tabla} WHERE nodo = $1 AND ts_plc >= $2::timestamptz
+    ) x`
+  const parametros = [nodo, desde.toISOString()]
+  const [extremos, huecos] = await Promise.all([
+    pool.query<{
+      primero: Date | null
+      ultimo: Date | null
+      segundos: string | null
+    }>(
+      `WITH latidos AS (${latidos})
+       SELECT min(t) AS primero, max(t) AS ultimo,
+         (SELECT extract(epoch FROM now() - ts_pi) FROM ${tabla}
+          WHERE nodo = $1 AND ts_plc IS NOT NULL
+          ORDER BY ts_plc DESC LIMIT 1) AS segundos
+       FROM latidos`,
+      parametros,
+    ),
+    pool.query<{ desde: Date; hasta: Date; total: string; cortado: string }>(
+      `WITH latidos AS (${latidos}),
+       pares AS (SELECT lag(t) OVER (ORDER BY t) AS desde, t AS hasta FROM latidos)
+       SELECT desde, hasta, count(*) OVER () AS total,
+         sum(extract(epoch FROM hasta - desde)) OVER () AS cortado
+       FROM pares WHERE hasta - desde > make_interval(secs => $3::double precision)
+       ORDER BY hasta DESC LIMIT $4`,
+      [...parametros, limite, maximo],
+    ),
+  ])
+  const e = extremos.rows[0]
+  return {
+    primero: e?.primero ?? null,
+    ultimo: e?.ultimo ?? null,
+    segundos:
+      e?.segundos == null ? null : Math.max(0, Math.round(Number(e.segundos))),
+    cortes: huecos.rows.map((f) => ({ desde: f.desde, hasta: f.hasta })),
+    totalCortes: Number(huecos.rows[0]?.total ?? 0),
+    segundosCortados: Number(huecos.rows[0]?.cortado ?? 0),
+  }
 }
 
 export type Cambio = { nodo: string; ts: Date; valor: number }

@@ -85,8 +85,18 @@ function iniciar() {
         lecturas.obtenerUltimasLecturas(poolLectura),
       obtenerHistorial: (filtros) =>
         lecturas.obtenerHistorial(poolLectura, filtros),
-      obtenerSerie: (plc, nodo, desde, hasta, limite) =>
-        lecturas.obtenerSerie(poolLectura, plc, nodo, desde, hasta, limite),
+      obtenerSerie: (plc, nodo, desde, hasta, limite, cadaSegundos) =>
+        lecturas.obtenerSerie(
+          poolLectura,
+          plc,
+          nodo,
+          desde,
+          hasta,
+          limite,
+          cadaSegundos,
+        ),
+      obtenerLatidos: (plc, nodo, desde, limite, maximo) =>
+        lecturas.obtenerLatidos(poolLectura, plc, nodo, desde, limite, maximo),
       obtenerCambios: (plc, nodos, desde, limite) =>
         lecturas.obtenerCambios(poolLectura, plc, nodos, desde, limite),
     },

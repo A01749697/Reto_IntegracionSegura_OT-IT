@@ -11,6 +11,7 @@ import type {
   Cambio,
   FiltrosHistorial,
   Historial,
+  Latidos,
   Serie,
   UltimaLectura,
 } from '../repositorios/lecturas.repositorio'
@@ -34,6 +35,25 @@ export type ResultadoIndicadores =
     }
   | { ok: false; error: string }
 
+// Cada corte de la comunicación con la línea; el que sigue abierto va primero.
+export type CorteConexion = { desde: Date; hasta: Date; enCurso: boolean }
+
+export type ResultadoConexion =
+  | {
+      ok: true
+      conectada: boolean | null // null: nunca ha llegado un latido
+      segundos: number | null // desde el último latido
+      porcentaje: number | null // del tiempo con comunicación
+      total: number
+      cortes: CorteConexion[]
+    }
+  | { ok: false; error: string }
+
+const VENTANAS_CONEXION: Record<string, number> = {
+  '24h': 24 * 3600_000,
+  '7d': 7 * 24 * 3600_000,
+}
+
 export type ResultadoCambios =
   | { ok: true; cambios: Cambio[]; truncado: boolean }
   | { ok: false; error: string }
@@ -47,7 +67,15 @@ type Dependencias = {
     desde: Date,
     hasta: Date,
     limite: number,
+    cadaSegundos?: number,
   ) => Promise<Serie>
+  obtenerLatidos?: (
+    plc: PlcHistorian,
+    nodo: string,
+    desde: Date,
+    limite: number,
+    maximo: number,
+  ) => Promise<Latidos>
   obtenerCambios: (
     plc: PlcHistorian,
     nodos: string[],
@@ -94,6 +122,7 @@ export function crearServicioLecturas({
   obtenerHistorial,
   obtenerSerie,
   obtenerCambios,
+  obtenerLatidos,
   ahora = Date.now,
 }: Dependencias) {
   return {
@@ -135,6 +164,9 @@ export function crearServicioLecturas({
             desde,
             hasta,
             seguridad.lecturas.maximoPuntosIndicadores,
+            ...(clave === 'latido'
+              ? [seguridad.lecturas.muestreoLatidoSegundos]
+              : []),
           ),
         ),
       )
@@ -161,6 +193,60 @@ export function crearServicioLecturas({
         cubetas,
         fallas: eventosDeFalla(series, { desde, hasta }),
         truncado: leidas.some((l) => l.truncado),
+      }
+    },
+
+    // La comunicación con la línea, por el LATIDO que manda el S7-1516 cada 10 s.
+    async conexion(consulta: unknown): Promise<ResultadoConexion> {
+      const ventana =
+        typeof consulta === 'object' &&
+        consulta !== null &&
+        Object.keys(consulta).length === 1
+          ? (consulta as Record<string, unknown>).ventana
+          : undefined
+      if (
+        typeof ventana !== 'string' ||
+        !Object.hasOwn(VENTANAS_CONEXION, ventana) ||
+        !obtenerLatidos
+      )
+        return { ok: false, error: 'ventana debe ser 24h o 7d' }
+      const limite = seguridad.lecturas.latidoPerdidoSegundos
+      const l = await obtenerLatidos(
+        'S7-1500',
+        'LATIDO',
+        new Date(ahora() - (VENTANAS_CONEXION[ventana] as number)),
+        limite,
+        seguridad.lecturas.maximoCortes,
+      )
+      if (l.primero === null || l.ultimo === null || l.segundos === null)
+        return {
+          ok: true,
+          conectada: null,
+          segundos: null,
+          porcentaje: null,
+          total: 0,
+          cortes: [],
+        }
+      const conectada = l.segundos <= limite
+      // el final de la ventana en el reloj del PLC
+      const fin = new Date(l.ultimo.getTime() + l.segundos * 1000)
+      const largo = (fin.getTime() - l.primero.getTime()) / 1000
+      const perdido = l.segundosCortados + (conectada ? 0 : l.segundos)
+      return {
+        ok: true,
+        conectada,
+        segundos: l.segundos,
+        porcentaje:
+          largo > 0
+            ? Math.max(0, Math.min(100, 100 - (perdido / largo) * 100))
+            : null,
+        total: l.totalCortes + (conectada ? 0 : 1),
+        cortes: [
+          ...(conectada
+            ? []
+            : [{ desde: l.ultimo, hasta: fin, enCurso: true }]),
+          ...l.cortes.map((c) => ({ ...c, enCurso: false })),
+        ],
       }
     },
 
