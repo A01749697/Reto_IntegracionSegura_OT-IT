@@ -18,6 +18,7 @@ import type {
 import {
   calcularIndicadores,
   eventosDeFalla,
+  repartirCiclos,
   type CubetaIndicadores,
   type EventoFalla,
   type Series,
@@ -86,7 +87,9 @@ type Dependencias = {
 }
 
 // Los nodos de los que salen los indicadores de cada estación (los mismos que usa el gemelo).
-// La clasificadora (S7-300) no manda marcha ni paro: de ella solo se cuentan piezas.
+// La clasificadora (S7-300) no manda marcha ni paro: de ella solo se cuentan piezas,
+// una por ciclo: sus contadores por material (PIEZAS_*) dejan de subir aunque siga trabajando.
+// El material es el que ya dijo el tablero: son las mismas piezas.
 const NODOS_INDICADORES: Partial<
   Record<PlcHistorian, Partial<Record<keyof Series, string>>>
 > = {
@@ -99,7 +102,7 @@ const NODOS_INDICADORES: Partial<
     falla: 'TAB_FALLA',
     codFalla: 'TAB_COD_FALLA',
   },
-  'S7-300': { aluminio: 'PIEZAS_ALUMINIO', otras: 'PIEZAS_OTRAS' },
+  'S7-300': { sinMaterial: 'CICLOS_COMPLETADOS' },
 }
 
 // Separa la estación (opcional; sin ella, el tablero neumático) del resto de la consulta.
@@ -173,6 +176,7 @@ export function crearServicioLecturas({
       const series: Series = {
         aluminio: [],
         otras: [],
+        sinMaterial: [],
         pasos: [],
         torreta: [],
         latido: [],
@@ -181,6 +185,29 @@ export function crearServicioLecturas({
         ...Object.fromEntries(
           claves.map((clave, i) => [clave, leidas[i]?.puntos ?? []]),
         ),
+      }
+      if (estacion === 'S7-300') {
+        const { aluminio, otras } = NODOS_INDICADORES['S7-1500'] ?? {}
+        // desde antes, para saber qué pieza traía la celda al empezar
+        const antes = new Date(desde.getTime() - 24 * 3600_000)
+        const [al, pl] = await Promise.all(
+          [aluminio, otras].map((nodo) =>
+            obtenerSerie(
+              'S7-1500',
+              nodo as string,
+              antes,
+              hasta,
+              seguridad.lecturas.maximoPuntosIndicadores,
+            ),
+          ),
+        )
+        Object.assign(
+          series,
+          repartirCiclos(series.sinMaterial, {
+            aluminio: al?.puntos ?? [],
+            otras: pl?.puntos ?? [],
+          }),
+        )
       }
       const cubetas = calcularIndicadores(series, {
         desde,

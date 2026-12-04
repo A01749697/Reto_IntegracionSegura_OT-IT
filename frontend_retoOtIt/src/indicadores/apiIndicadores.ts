@@ -5,6 +5,7 @@ export type Tramo = {
   inicio: string
   aluminio: number
   plastico: number
+  sinMaterial: number // piezas sin decir de qué material (la clasificadora)
   marcha: number // segundos con la torreta en verde
   mantenimiento: number // segundos en mantenimiento (paro planeado)
   paro: number // segundos en paro, falla o reset, con la celda mandando datos
@@ -30,6 +31,7 @@ export type ResultadoIndicadores =
 const NUMEROS = [
   'aluminio',
   'plastico',
+  'sinMaterial',
   'marcha',
   'mantenimiento',
   'paro',

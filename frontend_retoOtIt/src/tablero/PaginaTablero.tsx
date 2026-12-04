@@ -1,5 +1,5 @@
 // Tablero de la celda, en dos vistas:
-//   - Resumen: ¿se cumplió la semana? El veredicto, los cinco indicadores contra su meta, la
+//   - Resumen: ¿se cumplió el día o la semana? El veredicto, los cinco indicadores contra su meta, la
 //     producción por día, las piezas perdidas y las prioridades.
 //   - Detalle: lo mismo para hoy, 7 o 30 días, con la disponibilidad por tramo y las cuentas.
 // Las metas están en metas.ts y las cuentas en kpis.ts.
@@ -21,6 +21,7 @@ import { BarrasApiladas, Leyenda, Linea } from '../indicadores/Graficas'
 import {
   csvDeTramos,
   disponibilidad,
+  piezasDe,
   sumar,
   ventanas,
   type Periodo,
@@ -29,14 +30,13 @@ import {
 import { Ahora } from './Ahora'
 import {
   calcularKpis,
-  metaDePiezas,
   perdidas,
   type Estado,
   type Kpi,
   type Perdidas,
 } from './kpis'
 import { leerLecturas, type Lecturas } from './lecturas'
-import { COSTO_POR_PIEZA } from './metas'
+import { COSTO_POR_PIEZA, metaDePiezas, METAS } from './metas'
 
 type Props = {
   obtener: (
@@ -55,7 +55,7 @@ type VistaTablero = 'resumen' | 'detalle'
 const VISTAS: VistaTablero[] = ['resumen', 'detalle']
 const ESTACIONES: EstacionIndicadores[] = ['S7-1500', 'S7-300']
 const PERIODOS: Periodo[] = ['hoy', '7d', '30d']
-const DIAS: Record<Periodo, number> = { hoy: 1, '7d': 7, '30d': 30 }
+const PERIODOS_RESUMEN: Periodo[] = ['hoy', '7d']
 const SEGUNDOS_ENTRE_CONSULTAS = 60
 const ALTO_GRAFICA = 150
 
@@ -98,14 +98,14 @@ export default function PaginaTablero({
   const [vista, setVista] = useState<VistaTablero>('resumen')
   const [estacion, setEstacion] = useState<EstacionIndicadores>('S7-1500')
   const [periodoDetalle, setPeriodoDetalle] = useState<Periodo>('hoy')
+  const [periodoResumen, setPeriodoResumen] = useState<Periodo>('hoy')
   const [lecturas, setLecturas] = useState<Record<
     EstacionIndicadores,
     Lecturas
   > | null>(null)
   const [carga, setCarga] = useState<Carga>({ estado: 'cargando' })
   const [recarga, setRecarga] = useState(0)
-  // el resumen siempre es de la semana
-  const periodo = vista === 'resumen' ? '7d' : periodoDetalle
+  const periodo = vista === 'resumen' ? periodoResumen : periodoDetalle
 
   useEffect(() => {
     let vigente = true
@@ -159,7 +159,7 @@ export default function PaginaTablero({
   }
 
   function cambiarVista(nueva: VistaTablero) {
-    if ((nueva === 'resumen' ? '7d' : periodoDetalle) !== periodo)
+    if ((nueva === 'resumen' ? periodoResumen : periodoDetalle) !== periodo)
       setCarga({ estado: 'cargando' })
     setVista(nueva)
   }
@@ -208,17 +208,20 @@ export default function PaginaTablero({
           valor={estacion}
           alCambiar={cambiar(estacion, setEstacion)}
         />
-        {vista === 'detalle' && (
-          <Segmentos
-            etiqueta={t('indicadores.periodo')}
-            opciones={PERIODOS.map((valor) => ({
+        <Segmentos
+          etiqueta={t('indicadores.periodo')}
+          opciones={(vista === 'resumen' ? PERIODOS_RESUMEN : PERIODOS).map(
+            (valor) => ({
               valor,
               texto: t(`indicadores.periodos.${valor}`),
-            }))}
-            valor={periodoDetalle}
-            alCambiar={cambiar(periodoDetalle, setPeriodoDetalle)}
-          />
-        )}
+            }),
+          )}
+          valor={periodo}
+          alCambiar={cambiar(
+            periodo,
+            vista === 'resumen' ? setPeriodoResumen : setPeriodoDetalle,
+          )}
+        />
         <button
           type="button"
           className={boton('neutro')}
@@ -258,7 +261,7 @@ export default function PaginaTablero({
           vista={vista}
           datos={datos}
           atraso={actual?.atraso ?? null}
-          conTiempo={estacion === 'S7-1500'}
+          estacion={estacion}
         />
       )}
     </MarcoPanel>
@@ -373,24 +376,33 @@ function Contenido({
   vista,
   datos,
   atraso,
-  conTiempo,
+  estacion,
 }: {
   vista: VistaTablero
   datos: Datos
   atraso: number | null
-  conTiempo: boolean // la estación dice cuándo produce y cuándo está detenida
+  estacion: EstacionIndicadores
 }) {
   const { t } = useTranslation()
   const cubeta: Cubeta = datos.periodo === 'hoy' ? 'hora' : 'dia'
+  // solo la de marcado dice cuándo produce y cuándo está detenida
+  const conTiempo = estacion === 'S7-1500'
   const total = sumar(datos.tramos)
-  const kpis = calcularKpis(total, DIAS[datos.periodo], atraso)
+  const kpis = calcularKpis(
+    total,
+    metaDePiezas(estacion, datos.periodo),
+    atraso,
+  )
   const perdida = perdidas(total)
   const etiquetas = datos.tramos.map((x) => etiquetaTramo(x.inicio, cubeta))
-  const metaDia = metaDePiezas(1)
+  const metaDia = METAS.piezasDia[estacion]
+  const diasCumplidos = datos.tramos.filter(
+    (x) => piezasDe(x) >= metaDia,
+  ).length
   const sinDatos = datos.tramos.map(
     (x) =>
       Date.parse(x.inicio) <= datos.consultado &&
-      x.aluminio + x.plastico + x.marcha + x.mantenimiento + x.paro === 0,
+      piezasDe(x) + x.marcha + x.mantenimiento + x.paro === 0,
   )
 
   const produccion = (
@@ -403,6 +415,14 @@ function Contenido({
             series={[
               ['bg-serie-al', t('indicadores.tabla.aluminio')],
               ['bg-serie-pl', t('indicadores.tabla.plastico')],
+              ...(total.sinMaterial > 0
+                ? [
+                    ['bg-suave', t('indicadores.tabla.sinMaterial')] as [
+                      string,
+                      string,
+                    ],
+                  ]
+                : []),
             ]}
           />
           {sinDatos.some(Boolean) && (
@@ -431,12 +451,17 @@ function Contenido({
         descripciones={datos.tramos.map((x, i) =>
           sinDatos[i]
             ? t('tablero.sinDatosTramo', { tramo: etiquetas[i] })
-            : t('indicadores.produccion.detalle', {
-                tramo: etiquetas[i],
-                al: x.aluminio,
-                pl: x.plastico,
-                total: x.aluminio + x.plastico,
-              }),
+            : x.sinMaterial === 0
+              ? t('indicadores.produccion.detalle', {
+                  tramo: etiquetas[i],
+                  al: x.aluminio,
+                  pl: x.plastico,
+                  total: piezasDe(x),
+                })
+              : t('indicadores.produccion.detalleTotal', {
+                  tramo: etiquetas[i],
+                  total: piezasDe(x),
+                }),
         )}
         series={[
           {
@@ -446,6 +471,10 @@ function Contenido({
           {
             clase: 'bg-serie-pl',
             valores: datos.tramos.map((x) => x.plastico),
+          },
+          {
+            clase: 'bg-suave',
+            valores: datos.tramos.map((x) => x.sinMaterial),
           },
         ]}
       />
@@ -462,7 +491,13 @@ function Contenido({
       {!conTiempo && (
         <p className="text-[13px] text-suave">{t('tablero.sinTiempo')}</p>
       )}
-      {vista === 'resumen' && <Veredicto kpis={kpis} />}
+      {vista === 'resumen' && (
+        <Veredicto
+          kpis={kpis}
+          periodo={datos.periodo}
+          diasCumplidos={cubeta === 'dia' ? diasCumplidos : null}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {kpis.map((k, i) => (
           <TarjetaKpi key={k.clave} kpi={k} orden={i} />
@@ -551,10 +586,20 @@ function Contenido({
   )
 }
 
-// La respuesta en un vistazo: si se cumplió la semana y cuántos indicadores están en meta.
-function Veredicto({ kpis }: { kpis: Kpi[] }) {
+// La respuesta en un vistazo: si se cumplió el día o la semana y cuántos indicadores están en meta.
+function Veredicto({
+  kpis,
+  periodo,
+  diasCumplidos,
+}: {
+  kpis: Kpi[]
+  periodo: Periodo
+  diasCumplidos: number | null
+}) {
   const { t } = useTranslation()
   const produccion = kpis[0]
+  const faltan = Math.max(0, produccion.meta - (produccion.valor ?? 0))
+  const cual = periodo === 'hoy' ? 'dia' : 'semana'
   const medidos = kpis.filter((k) => k.estado !== 'sinDato')
   const enMeta = medidos.filter((k) => k.estado === 'cumple').length
   return (
@@ -562,18 +607,26 @@ function Veredicto({ kpis }: { kpis: Kpi[] }) {
       className={`${TARJETA} flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5 motion-safe:animate-aparecer`}
     >
       <div>
-        <h2 className="text-[13px] text-suave">{t('tablero.semana.titulo')}</h2>
+        <h2 className="text-[13px] text-suave">
+          {t(`tablero.${cual}.titulo`)}
+        </h2>
         <p
           className={`text-[24px] font-bold ${COLOR[produccion.estado].texto}`}
         >
-          {t(`tablero.semana.${produccion.estado}`)}
+          {t(`tablero.${cual}.${produccion.estado}`)}
         </p>
         <p className="text-[13px]">
-          {t('tablero.semana.piezas', {
+          {t(`tablero.${cual}.piezas`, {
             piezas: numero(produccion.valor ?? 0),
             meta: numero(produccion.meta),
           })}
+          {faltan > 0 && ` · ${t('tablero.faltan', { n: numero(faltan) })}`}
         </p>
+        {diasCumplidos !== null && (
+          <p className="text-[13px] text-suave">
+            {t('tablero.semana.diasCumplidos', { n: diasCumplidos })}
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-2">
         <p className="text-[15px] font-bold">
@@ -696,6 +749,14 @@ function Resumen({ total, conTiempo }: { total: Totales; conTiempo: boolean }) {
       filas: [
         [t('indicadores.tabla.aluminio'), numero(total.aluminio)],
         [t('indicadores.tabla.plastico'), numero(total.plastico)],
+        ...(total.sinMaterial > 0
+          ? [
+              [
+                t('indicadores.tabla.sinMaterial'),
+                numero(total.sinMaterial),
+              ] as [string, string],
+            ]
+          : []),
       ],
       total: [t('indicadores.cuenta.totalPiezas'), numero(total.piezas)],
     },

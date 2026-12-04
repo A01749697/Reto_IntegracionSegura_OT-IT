@@ -405,6 +405,7 @@ export const es = {
       titulo_hora: 'Producción por hora',
       titulo_dia: 'Producción por día',
       detalle: '{{tramo}}: {{total}} piezas ({{al}} AL-4417, {{pl}} PA-2208)',
+      detalleTotal: '{{tramo}}: {{total}} piezas',
     },
     disponibilidad: {
       titulo_hora: 'Disponibilidad por hora',
@@ -451,6 +452,7 @@ export const es = {
       tramo: 'Tramo',
       aluminio: 'AL-4417',
       plastico: 'PA-2208',
+      sinMaterial: 'Sin identificar',
       piezas: 'Piezas',
       disponibilidad: 'Disponibilidad',
       paros: 'Paros',
@@ -483,8 +485,18 @@ export const es = {
       'S7-300': 'Estación clasificadora',
     },
     sinTiempo:
-      'Esta estación solo reporta piezas: su eficiencia y sus paros no se pueden medir.',
+      'Aquí se cuenta una pieza por ciclo, con el material que detectó la estación de marcado. Su eficiencia y sus paros no se pueden medir.',
+    dia: {
+      titulo: '¿Se va cumpliendo el día?',
+      cumple: 'Sí, la meta de hoy se cumplió',
+      riesgo: 'Casi: falta poco',
+      noCumple: 'Todavía no se cumple',
+      sinDato: 'Sin datos de hoy',
+      piezas: '{{piezas}} de {{meta}} piezas hoy',
+    },
+    faltan: 'faltan {{n}}',
     semana: {
+      diasCumplidos: 'Días que llegaron a la meta: {{n}}',
       titulo: '¿Se cumplió la semana?',
       cumple: 'Sí, se cumplió',
       riesgo: 'Casi: quedó en riesgo',

@@ -16,6 +16,7 @@ const tramo = (cambios: Partial<Tramo>): Tramo => ({
   inicio: '2026-11-24T06:00:00.000Z',
   aluminio: 0,
   plastico: 0,
+  sinMaterial: 0,
   marcha: 0,
   mantenimiento: 0,
   paro: 0,

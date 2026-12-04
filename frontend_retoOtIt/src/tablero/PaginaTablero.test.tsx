@@ -16,6 +16,7 @@ const tramo = (inicio: Date, cambios: Partial<Tramo>): Tramo => ({
   inicio: inicio.toISOString(),
   aluminio: 0,
   plastico: 0,
+  sinMaterial: 0,
   marcha: 0,
   mantenimiento: 0,
   paro: 0,
@@ -112,11 +113,11 @@ describe('PaginaTablero', () => {
     expect(ahora).toHaveTextContent('8 · Suelta')
   })
 
-  it('abre en el resumen de la semana, con su veredicto y sus metas', async () => {
+  it('abre en el resumen del día, con su veredicto y sus metas', async () => {
     const { obtener } = preparar()
-    expect(await screen.findByText('No se cumplió')).toBeInTheDocument()
-    expect(obtener.mock.calls[0]?.[2]).toBe('dia')
-    expect(tarjeta('Producción vs plan')).toHaveTextContent('3,000 piezas')
+    expect(await screen.findByText('Todavía no se cumple')).toBeInTheDocument()
+    expect(obtener.mock.calls[0]?.[2]).toBe('hora')
+    expect(tarjeta('Producción vs plan')).toHaveTextContent('200 piezas')
     expect(tarjeta('Producción vs plan')).toHaveTextContent('No cumple')
   })
 

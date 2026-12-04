@@ -15,6 +15,7 @@ const en = (m: number, valor: number): Punto => ({
 const vacias = (): Series => ({
   aluminio: [],
   otras: [],
+  sinMaterial: [],
   pasos: [],
   torreta: [],
   latido: [],
