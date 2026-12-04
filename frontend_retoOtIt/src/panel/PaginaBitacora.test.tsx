@@ -43,7 +43,7 @@ function preparar(respuesta: ResultadoBitacora) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('PaginaBitacora', () => {
-  it('muestra los eventos con su descripción, correo e IP', async () => {
+  it('muestra los eventos con su descripción y correo', async () => {
     const props = preparar({
       ok: true,
       eventos: [evento(2), evento(1, { tipo: 'sesion_cerrada' })],
@@ -52,7 +52,6 @@ describe('PaginaBitacora', () => {
     expect(await screen.findByText('Inició sesión')).toBeInTheDocument()
     expect(screen.getByText('Cerró sesión')).toBeInTheDocument()
     expect(screen.getByText(/persona2@ejemplo.com/)).toBeInTheDocument()
-    expect(screen.getAllByText(/203.0.113.7/)).toHaveLength(2)
     expect(props.listar).toHaveBeenCalledWith('todos')
   })
 
@@ -90,7 +89,6 @@ describe('PaginaBitacora', () => {
     })
     expect(await screen.findByText('tipo_nuevo')).toBeInTheDocument()
     expect(screen.getByText('Sin correo')).toBeInTheDocument()
-    expect(screen.getByText('Sin dirección')).toBeInTheDocument()
   })
 
   it('avisa cuando no hay eventos', async () => {
@@ -258,7 +256,7 @@ describe('PaginaBitacora, tabla', () => {
     expect(
       await screen.findByRole('columnheader', { name: 'Evento' }),
     ).toBeInTheDocument()
-    for (const titulo of ['Cuenta', 'Desde dónde', 'Fecha y hora']) {
+    for (const titulo of ['Cuenta', 'Fecha y hora']) {
       expect(
         screen.getByRole('columnheader', { name: titulo }),
       ).toBeInTheDocument()

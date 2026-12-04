@@ -203,9 +203,6 @@ export default function PaginaBitacora({
                       {t('bitacora.columnas.cuenta')}
                     </th>
                     <th scope="col" className={CELDA_TITULO}>
-                      {t('bitacora.columnas.ip')}
-                    </th>
-                    <th scope="col" className={CELDA_TITULO}>
                       {t('bitacora.columnas.fecha')}
                     </th>
                   </tr>
@@ -229,9 +226,6 @@ export default function PaginaBitacora({
                       </td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-suave">
                         {evento.correo ?? t('general.sinCorreo')}
-                      </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap text-suave">
-                        {evento.ip ?? t('general.sinIp')}
                       </td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-suave">
                         {fechaHora(evento.ocurrioEn)}
