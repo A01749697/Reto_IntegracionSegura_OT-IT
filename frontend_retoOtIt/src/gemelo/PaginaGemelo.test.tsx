@@ -81,7 +81,6 @@ describe('PaginaGemelo en vivo', () => {
     await screen.findByText('Datos en vivo')
     fireEvent.click(refrescar)
     expect(screen.getByText('Línea detenida')).toBeInTheDocument()
-    expect(screen.getByText('La línea está detenida.')).toBeInTheDocument()
   })
 
   it.each([
@@ -187,12 +186,12 @@ describe('PaginaGemelo en simulación', () => {
       'aria-pressed',
       'true',
     )
-    expect(screen.getByText('La línea está detenida.')).toBeInTheDocument()
     elegir('Marcha')
     fireEvent.click(refrescar)
-    expect(
-      screen.queryByText('La línea está detenida.'),
-    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Paro' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
   })
 
   it('la torreta amarilla es mantenimiento: los pistones se detienen', async () => {
@@ -202,8 +201,8 @@ describe('PaginaGemelo en simulación', () => {
     elegir('Mantenimiento')
     fireEvent.click(refrescar)
     expect(
-      screen.getByText('En mantenimiento: no puede arrancar.'),
-    ).toBeInTheDocument()
+      screen.getByRole('button', { name: 'Mantenimiento' }),
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('al volver a En vivo consulta de nuevo', async () => {

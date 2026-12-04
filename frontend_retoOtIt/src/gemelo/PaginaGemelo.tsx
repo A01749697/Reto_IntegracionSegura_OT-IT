@@ -124,15 +124,6 @@ const FOCO: Record<Tono, string> = {
 }
 
 // Lo que pasa en cada paso, dicho sin tecnicismos: del 1 al 4 los pistones, 5 y 6 la garra.
-const FRASES_PASO = [
-  'alimentar',
-  'identificar',
-  'marcar',
-  'soltar',
-  'tomar',
-  'clasificar',
-] as const
-
 type Torreta = 'verde' | 'amarilla' | 'roja'
 const TORRETAS: Torreta[] = ['verde', 'amarilla', 'roja']
 
@@ -146,37 +137,12 @@ function textoTorreta(valor: number | null, t: TFunction): string {
   return t(`gemelo.lecturas.torreta_${color}`)
 }
 
+// con ancho mínimo en cada uno: al cambiar de texto no mueven lo que sigue
 const CHIP =
-  'rounded-md border px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap'
+  'rounded-md text-center border px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap'
 const PANEL = `${TARJETA} mt-3 flex flex-col gap-4 p-4 lg:absolute lg:mt-0 lg:bg-panel/90 lg:backdrop-blur`
 const SUBTITULO =
   'mb-2 text-[12px] font-bold tracking-wide text-suave uppercase'
-
-// Lo que hacen ahora los dos procesos. Pueden ir al mismo tiempo: los pistones preparan
-// la siguiente pieza mientras la garra clasifica la anterior.
-function frase(
-  i: Instantanea,
-  modo: Modo,
-  enlace: Enlace,
-  t: TFunction,
-): string {
-  const partes: string[] = []
-  const pistones = FRASES_PASO[i.paso - 1]
-  const garra = FRASES_PASO[i.pasoGarra - 1]
-  if (pistones) partes.push(t(`gemelo.frases.${pistones}`))
-  if (garra) partes.push(t(`gemelo.frases.${garra}`))
-  if (partes.length === 0 && i.empacando)
-    partes.push(t('gemelo.frases.empacando'))
-  if (partes.length > 0) return partes.join(' ')
-  if (i.marcha) return t('gemelo.frases.esperandoPieza')
-  if (i.torreta === ESTADOS_TORRETA.amarilla)
-    return t('gemelo.frases.mantenimiento')
-  if (i.torreta === ESTADOS_TORRETA.reset) return t('gemelo.frases.reset')
-  if (modo === 'simulacion') return t('gemelo.frases.paroSimulacion')
-  if (enlace === 'en_vivo' || enlace === 'atrasado')
-    return t('gemelo.frases.paroTorreta')
-  return t('gemelo.frases.sinLecturas')
-}
 
 function chipTorreta(i: Instantanea, t: TFunction) {
   const aviso = 'border-aviso/50 bg-aviso/10 text-aviso'
@@ -698,7 +664,9 @@ export default function PaginaGemelo({
           alCambiar={cambiarModo}
         />
         {enVivo ? (
-          <span className={`${CHIP} ${torreta.clases}`}>{torreta.texto}</span>
+          <span className={`${CHIP} min-w-[9.5rem] ${torreta.clases}`}>
+            {torreta.texto}
+          </span>
         ) : (
           <Segmentos
             etiqueta={t('gemelo.torreta.titulo')}
@@ -710,7 +678,9 @@ export default function PaginaGemelo({
             alCambiar={cambiarTorreta}
           />
         )}
-        <span className={`${CHIP} ${garra.clases}`}>
+        <span
+          className={`${CHIP} ${enVivo ? 'min-w-[15rem]' : 'min-w-[9.5rem]'} ${garra.clases}`}
+        >
           <span>{garra.texto}</span>
           {enVivo && (
             <span className="font-medium opacity-80">
@@ -723,16 +693,13 @@ export default function PaginaGemelo({
         </span>
         {enVivo && (
           <span
-            className={`${CHIP} ${sinComunicacion ? ENLACES.atrasado : enlace}`}
+            className={`${CHIP} min-w-[10rem] ${sinComunicacion ? ENLACES.atrasado : enlace}`}
           >
             {sinComunicacion
               ? t('gemelo.enlaces.sin_comunicacion')
               : t(`gemelo.enlaces.${consulta.enlace}`)}
           </span>
         )}
-        <p className="min-w-0 basis-full text-[14px] text-suave xl:basis-auto">
-          {frase(i, modo, consulta.enlace, t)}
-        </p>
       </div>
 
       <ol
