@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useState, type FormEvent } from 'react'
-import { AlertCircle, CheckCircle, Lock, ShieldCheck } from 'reicon-react'
+import { AlertCircle, CheckCircle, Lock } from 'reicon-react'
 import { avisoClases, boton, TARJETA } from '../comun/estilos'
 import { iniciales } from '../comun/iniciales'
 import CampoTexto from '../login/CampoTexto'
@@ -85,7 +85,7 @@ export default function PaginaMiCuenta({
 
   return (
     <MarcoPanel titulo={t('miCuenta.titulo')}>
-      <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <section className={`${TARJETA} flex flex-col gap-4 px-5 py-5`}>
           <h2 className="text-[18px] font-bold">{t('miCuenta.tusDatos')}</h2>
           <div className="flex items-center gap-3.5">
@@ -191,19 +191,6 @@ export default function PaginaMiCuenta({
             {enviando ? t('miCuenta.guardando') : t('miCuenta.cambiar')}
           </button>
         </form>
-
-        <section className={`${TARJETA} flex flex-col gap-3 px-5 py-5`}>
-          <h2 className="flex items-center gap-2.5 text-[18px] font-bold">
-            <ShieldCheck size={20} aria-hidden="true" className="text-acento" />
-            {t('miCuenta.sesion.titulo')}
-          </h2>
-          <ul className="flex list-disc flex-col gap-2 pl-5 text-[13.5px] text-suave">
-            <li>{t('miCuenta.sesion.inactividad')}</li>
-            <li>{t('miCuenta.sesion.maximo')}</li>
-            <li>{t('miCuenta.sesion.bloqueo')}</li>
-            <li>{t('miCuenta.sesion.otras')}</li>
-          </ul>
-        </section>
       </div>
     </MarcoPanel>
   )

@@ -60,7 +60,7 @@ describe('PaginaDatos', () => {
   it('avisa que es solo lectura y que las consultas quedan anotadas', async () => {
     preparar()
     expect(await screen.findByText(/Solo lectura/)).toHaveTextContent(
-      'queda anotado en la bitácora de seguridad',
+      'Tus consultas quedan registradas',
     )
   })
 

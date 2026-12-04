@@ -645,21 +645,6 @@ export const es = {
       garraReal: 'con datos',
       garraSimulada: 'sin actividad',
     },
-    frases: {
-      empacando: 'Contenedor lleno: lo llevan a embarque.',
-      esperandoPieza: 'Esperando que se libere el paso.',
-      paroSimulacion: 'La línea está detenida.',
-      paroTorreta: 'La línea está detenida.',
-      mantenimiento: 'En mantenimiento: no puede arrancar.',
-      reset: 'Regresando a su posición de inicio.',
-      sinLecturas: 'Sin lecturas de la celda.',
-      alimentar: 'Entra una pieza a la línea.',
-      identificar: 'Inspeccionando el material.',
-      marcar: 'Se sujeta la pieza y se le graba su código.',
-      soltar: 'La pieza pasa a la garra.',
-      tomar: 'La garra toma la pieza.',
-      clasificar: 'La garra deja la pieza en el carril que le toca.',
-    },
     secuencia: 'Secuencia del proceso',
     pasos: {
       alimentar: 'Alimentar',
@@ -959,8 +944,7 @@ export const es = {
   },
   datos: {
     titulo: 'Datos',
-    aviso:
-      'Solo lectura. Cada vez que abres o buscas en una tabla queda anotado en la bitácora de seguridad.',
+    aviso: 'Solo lectura. Tus consultas quedan registradas.',
     errorTablas: 'No se pudo cargar la lista de tablas. Inténtalo otra vez.',
     etiquetaTabla: 'Tabla',
     tablas: {
@@ -1014,13 +998,6 @@ export const es = {
       igual: 'La contraseña nueva debe ser distinta de la actual.',
     },
     exito: 'Tu contraseña se cambió. Cerramos tus otras sesiones.',
-    sesion: {
-      titulo: 'Cómo se cuida tu sesión',
-      inactividad: 'Se cierra sola después de 30 minutos sin uso.',
-      maximo: 'Dura 8 horas como máximo, aunque la sigas usando.',
-      bloqueo: 'Tras 3 intentos fallidos la cuenta se bloquea 15 minutos.',
-      otras: 'Al cambiar tu contraseña se cierran tus otras sesiones.',
-    },
   },
   ayuda: {
     titulo: 'Ayuda',
@@ -1035,7 +1012,7 @@ export const es = {
         'Las tablas de cuentas y bitácora, solo para leer. Cada consulta queda anotada.',
       estado: 'Si el sistema funciona y los datos están llegando.',
       tablero:
-        'Si se cumplió la semana, cuánto se produjo y qué conviene mejorar.',
+        'Si se cumplió el día o la semana, cuánto se produjo y qué conviene mejorar.',
       gemelo: 'La línea en 3D: en vivo o en simulación.',
       cuenta: 'Tus datos y el cambio de tu contraseña.',
     },

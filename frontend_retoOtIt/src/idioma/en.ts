@@ -647,21 +647,6 @@ export const en: Diccionario<typeof es> = {
       garraReal: 'with data',
       garraSimulada: 'no activity',
     },
-    frases: {
-      empacando: 'Container full: it is being taken to shipping.',
-      esperandoPieza: 'Waiting for the way to clear.',
-      paroSimulacion: 'The line is stopped.',
-      paroTorreta: 'The line is stopped.',
-      mantenimiento: 'Under maintenance: it cannot start.',
-      reset: 'Going back to its starting position.',
-      sinLecturas: 'No readings from the cell.',
-      alimentar: 'A part enters the line.',
-      identificar: 'Inspecting the material.',
-      marcar: 'The part is held and its code is engraved.',
-      soltar: 'The part moves to the gripper.',
-      tomar: 'The gripper picks up the part.',
-      clasificar: 'The gripper drops the part in its lane.',
-    },
     secuencia: 'Process sequence',
     pasos: {
       alimentar: 'Feed',
@@ -961,8 +946,7 @@ export const en: Diccionario<typeof es> = {
   },
   datos: {
     titulo: 'Data',
-    aviso:
-      'Read only. Every time you open or search a table it is noted in the security log.',
+    aviso: 'Read only. Your queries are logged.',
     errorTablas: 'Could not load the list of tables. Try again.',
     etiquetaTabla: 'Table',
     tablas: {
@@ -1015,13 +999,6 @@ export const en: Diccionario<typeof es> = {
       igual: 'The new password must be different from the current one.',
     },
     exito: 'Your password was changed. We closed your other sessions.',
-    sesion: {
-      titulo: 'How your session is protected',
-      inactividad: 'It closes by itself after 30 minutes without use.',
-      maximo: 'It lasts 8 hours at most, even if you keep using it.',
-      bloqueo: 'After 3 failed attempts the account is locked for 15 minutes.',
-      otras: 'When you change your password, your other sessions are closed.',
-    },
   },
   ayuda: {
     titulo: 'Help',
@@ -1035,7 +1012,7 @@ export const en: Diccionario<typeof es> = {
       datos: 'The accounts and log tables, read only. Every query is noted.',
       estado: 'Whether the system works and data is arriving.',
       tablero:
-        'Whether the week was on target, how much was produced and what to improve.',
+        'Whether the day or week was on target, how much was produced and what to improve.',
       gemelo: 'The line in 3D: live or simulated.',
       cuenta: 'Your details and changing your password.',
     },
