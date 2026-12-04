@@ -54,7 +54,6 @@ describe('diccionarios', () => {
       'idioma.en',
       'estado.tabla.plc',
       'estado.tabla.variable',
-      'bitacora.columnas.ip',
       'datos.no',
       'estado.servidor.cpu.valor',
       'gemelo.lecturas.no',

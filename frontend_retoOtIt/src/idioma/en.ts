@@ -152,7 +152,6 @@ export const en: Diccionario<typeof es> = {
     buscar: 'Search',
     reintentar: 'Retry',
     sinCorreo: 'No email',
-    sinIp: 'No address',
     noSePudoCargar: 'Could not load',
     ultimaLectura: 'Last reading {{hace}}',
     sinLecturas: 'No reading has arrived yet',
@@ -901,7 +900,6 @@ export const en: Diccionario<typeof es> = {
     columnas: {
       evento: 'Event',
       cuenta: 'Account',
-      ip: 'From where',
       fecha: 'Date and time',
     },
     alerta: 'Alert',

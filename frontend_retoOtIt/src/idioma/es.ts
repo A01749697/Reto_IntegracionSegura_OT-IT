@@ -148,7 +148,6 @@ export const es = {
     buscar: 'Buscar',
     reintentar: 'Reintentar',
     sinCorreo: 'Sin correo',
-    sinIp: 'Sin dirección',
     noSePudoCargar: 'No se pudo cargar',
     ultimaLectura: 'Última lectura {{hace}}',
     sinLecturas: 'Aún no llega ninguna lectura',
@@ -899,7 +898,6 @@ export const es = {
     columnas: {
       evento: 'Evento',
       cuenta: 'Cuenta',
-      ip: 'Desde dónde',
       fecha: 'Fecha y hora',
     },
     alerta: 'Alerta',
