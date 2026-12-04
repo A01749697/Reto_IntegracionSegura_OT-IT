@@ -25,8 +25,5 @@ export const DIAS_DE_TRABAJO: Record<Periodo, number> = {
 export const metaDePiezas = (estacion: EstacionIndicadores, periodo: Periodo) =>
   METAS.piezasDia[estacion] * DIAS_DE_TRABAJO[periodo]
 
-// Costo de cada pieza que no se produjo, en pesos. Sin definir, las pérdidas van en piezas.
-export const COSTO_POR_PIEZA: number | null = null
-
 // De aquí (parte de la meta) hacia arriba, sin llegar a ella, el indicador está en riesgo.
 export const RIESGO = 0.9

@@ -113,7 +113,7 @@ describe('PaginaTablero', () => {
     expect(ahora).toHaveTextContent('8 · Suelta')
   })
 
-  it('abre en el resumen del día, con su veredicto y sus metas', async () => {
+  it('abre en el día de hoy, con su veredicto y sus metas', async () => {
     const { obtener } = preparar()
     expect(await screen.findByText('Todavía no se cumple')).toBeInTheDocument()
     expect(obtener.mock.calls[0]?.[2]).toBe('hora')
@@ -121,9 +121,8 @@ describe('PaginaTablero', () => {
     expect(tarjeta('Producción vs plan')).toHaveTextContent('No cumple')
   })
 
-  it('en el detalle el resumen suma la producción y el tiempo, con sus totales', async () => {
+  it('el resumen suma la producción y el tiempo, con sus totales', async () => {
     preparar()
-    fireEvent.click(screen.getByRole('button', { name: 'Detalle' }))
     await screen.findByText('Producción por hora')
     const resumen = tarjeta('Resumen del periodo')
     expect(resumen).toHaveTextContent('Total de piezas30')
@@ -134,7 +133,6 @@ describe('PaginaTablero', () => {
 
   it('reparte el tiempo con datos y dice cuántas piezas se perdieron', async () => {
     preparar()
-    fireEvent.click(screen.getByRole('button', { name: 'Detalle' }))
     await screen.findByText('Producción por hora')
     expect(tarjeta('Uso del tiempo')).toHaveTextContent('Produciendo75 %')
     expect(tarjeta('Uso del tiempo')).toHaveTextContent('Detenida25 %')
@@ -143,9 +141,8 @@ describe('PaginaTablero', () => {
     expect(tarjeta('Piezas perdidas')).toHaveTextContent('Por paros424')
   })
 
-  it('descarga el detalle como CSV', async () => {
+  it('descarga los datos como CSV', async () => {
     const { descargar } = preparar()
-    fireEvent.click(screen.getByRole('button', { name: 'Detalle' }))
     await screen.findByText('Producción por hora')
     fireEvent.click(screen.getByRole('button', { name: 'Descargar datos' }))
     const [nombre, archivo] = descargar.mock.calls[0] as [string, Blob]
