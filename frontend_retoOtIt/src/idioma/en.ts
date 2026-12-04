@@ -735,9 +735,6 @@ export const en: Diccionario<typeof es> = {
     traza: {
       titulo: 'Part tracking',
       vacia: 'No part has been marked yet.',
-      verificada: 'Correct code',
-      noCoincide: 'Wrong code',
-      pendiente: 'Not counted',
       sinMaterial: 'Material pending',
       canaleta: 'Lane {{n}}',
       contenedor: 'Box {{id}}',

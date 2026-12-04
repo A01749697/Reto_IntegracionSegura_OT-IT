@@ -240,8 +240,8 @@ function ListaSenales({
   )
 }
 
-// Trazabilidad: las últimas piezas marcadas, con su serie, número de parte, si el lector
-// verificó el código y a dónde fue (canaleta y contenedor KLT).
+// Trazabilidad: las últimas piezas marcadas, con su serie, número de parte y a dónde fue
+// (canaleta y contenedor KLT).
 function Trazabilidad({ i }: { i: Instantanea }) {
   const { t } = useTranslation()
   const recientes = i.trazas.slice(0, 5)
@@ -252,11 +252,6 @@ function Trazabilidad({ i }: { i: Instantanea }) {
       ) : (
         <ul className="flex flex-col gap-1.5">
           {recientes.map((traza) => {
-            const estado = !traza.conocida
-              ? 'pendiente'
-              : traza.sello === traza.tipo
-                ? 'verificada'
-                : 'noCoincide'
             const destino = [
               traza.carril && t('gemelo.traza.canaleta', { n: traza.carril }),
               traza.contenedor &&
@@ -269,22 +264,9 @@ function Trazabilidad({ i }: { i: Instantanea }) {
                 key={traza.serie}
                 className="rounded-md border border-linea px-2 py-1.5 text-[11.5px] leading-snug"
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono font-bold">
-                    {serieGrabada(i.lote, traza.serie)}
-                  </span>
-                  <span
-                    className={`font-semibold ${
-                      estado === 'verificada'
-                        ? 'text-ok'
-                        : estado === 'noCoincide'
-                          ? 'text-alerta'
-                          : 'text-suave'
-                    }`}
-                  >
-                    {t(`gemelo.traza.${estado}`)}
-                  </span>
-                </div>
+                <p className="font-mono font-bold">
+                  {serieGrabada(i.lote, traza.serie)}
+                </p>
                 <div className="flex items-baseline justify-between gap-2 text-suave">
                   <span>
                     {traza.conocida
