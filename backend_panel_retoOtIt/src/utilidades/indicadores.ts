@@ -14,6 +14,7 @@ export type Punto = { ts: Date; valor: number }
 export type Series = {
   aluminio: Punto[]
   otras: Punto[]
+  sinMaterial: Punto[] // piezas sin decir de qué material (la clasificadora)
   pasos: Punto[]
   torreta: Punto[]
   latido: Punto[]
@@ -25,6 +26,7 @@ export type CubetaIndicadores = {
   inicio: Date
   aluminio: number
   plastico: number
+  sinMaterial: number
   marcha: number // segundos con la torreta en verde
   mantenimiento: number // segundos en mantenimiento (torreta amarilla fija): paro planeado
   paro: number // segundos en paro, falla o reset, con la celda mandando datos
@@ -49,6 +51,59 @@ export const HUECO_SEGUNDOS = 5 * 60
 const VERDE = 1
 const MANTENIMIENTO = 2
 
+// La clasificadora recibe las piezas que ya revisó el tablero: cada ciclo suyo es una pieza
+// del último material que el tablero contó antes. Si no se sabe, queda sin material.
+export function repartirCiclos(
+  ciclos: readonly Punto[],
+  tablero: { aluminio: readonly Punto[]; otras: readonly Punto[] },
+): Pick<Series, 'aluminio' | 'otras' | 'sinMaterial'> {
+  const enOrden = (puntos: readonly Punto[]) =>
+    [...puntos].sort((a, b) => a.ts.getTime() - b.ts.getTime())
+  // cuándo contó el tablero una pieza de cada material (una bajada es un reinicio)
+  const vistas = (
+    [
+      ['aluminio', tablero.aluminio],
+      ['otras', tablero.otras],
+    ] as const
+  )
+    .flatMap(([material, puntos]) =>
+      enOrden(puntos).flatMap((p, i, todos) =>
+        p.valor > (todos[i - 1]?.valor ?? 0)
+          ? [{ t: p.ts.getTime(), material }]
+          : [],
+      ),
+    )
+    .sort((a, b) => a.t - b.t)
+  const series: Pick<Series, 'aluminio' | 'otras' | 'sinMaterial'> = {
+    aluminio: [],
+    otras: [],
+    sinMaterial: [],
+  }
+  const cuenta = { aluminio: 0, otras: 0, sinMaterial: 0 }
+  let material: keyof typeof series = 'sinMaterial'
+  let siguiente = 0
+  let anterior: number | null = null
+  for (const p of enOrden(ciclos)) {
+    const t = p.ts.getTime()
+    for (
+      let vista = vistas[siguiente];
+      vista && vista.t <= t;
+      vista = vistas[++siguiente]
+    )
+      material = vista.material
+    if (anterior === null) {
+      // la referencia de los tres contadores
+      for (const clave of ['aluminio', 'otras', 'sinMaterial'] as const)
+        series[clave].push({ ts: p.ts, valor: 0 })
+    } else if (p.valor > anterior) {
+      cuenta[material] += p.valor - anterior
+      series[material].push({ ts: p.ts, valor: cuenta[material] })
+    }
+    anterior = p.valor
+  }
+  return series
+}
+
 export function calcularIndicadores(
   series: Series,
   {
@@ -69,6 +124,7 @@ export function calcularIndicadores(
       inicio: new Date(t0 + i * largo),
       aluminio: 0,
       plastico: 0,
+      sinMaterial: 0,
       marcha: 0,
       mantenimiento: 0,
       paro: 0,
@@ -88,7 +144,10 @@ export function calcularIndicadores(
     [...puntos].sort((a, b) => a.ts.getTime() - b.ts.getTime())
 
   // piezas: lo que sube cada contador, en el tramo en que subió
-  const contar = (puntos: Punto[], campo: 'aluminio' | 'plastico') => {
+  const contar = (
+    puntos: Punto[],
+    campo: 'aluminio' | 'plastico' | 'sinMaterial',
+  ) => {
     let anterior: number | null = null
     for (const p of ordenar(puntos)) {
       const t = p.ts.getTime()
@@ -100,6 +159,7 @@ export function calcularIndicadores(
   }
   contar(series.aluminio, 'aluminio')
   contar(series.otras, 'plastico')
+  contar(series.sinMaterial, 'sinMaterial')
 
   // reparte un tramo de tiempo entre las cubetas que toca
   const sumarTiempo = (
@@ -121,6 +181,7 @@ export function calcularIndicadores(
   const eventos = [
     ...series.aluminio,
     ...series.otras,
+    ...series.sinMaterial,
     ...series.pasos,
     ...series.torreta,
     ...series.latido,

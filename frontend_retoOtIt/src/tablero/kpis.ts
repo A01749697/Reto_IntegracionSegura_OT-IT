@@ -40,13 +40,10 @@ const rendimiento = (t: Totales): number | null =>
     ? Math.min(100, ((t.piezas * METAS.cicloIdeal) / t.marcha) * 100)
     : null
 
-export const metaDePiezas = (dias: number) =>
-  (METAS.piezasSemana / METAS.diasPorSemana) * dias
-
-// dias: cuántos cubre el periodo. atraso: segundos desde la última lectura.
+// metaPiezas: las del periodo. atraso: segundos desde la última lectura.
 export function calcularKpis(
   t: Totales,
-  dias: number,
+  metaPiezas: number,
   atraso: number | null,
 ): Kpi[] {
   const disp = disponibilidad(t)
@@ -62,7 +59,7 @@ export function calcularKpis(
   // o está al día o no: aquí no hay punto medio
   if (informacion.estado === 'riesgo') informacion.estado = 'noCumple'
   return [
-    kpi('produccion', t.piezas, metaDePiezas(dias)),
+    kpi('produccion', t.piezas, metaPiezas),
     kpi(
       'oee',
       disp === null || rend === null ? null : (disp * rend) / 100,

@@ -33,6 +33,7 @@ export function ventanas(
 export type Totales = {
   aluminio: number
   plastico: number
+  sinMaterial: number
   piezas: number
   marcha: number
   mantenimiento: number
@@ -44,10 +45,17 @@ export type Totales = {
   segundosCiclo: number
 }
 
+export const piezasDe = (t: {
+  aluminio: number
+  plastico: number
+  sinMaterial: number
+}): number => t.aluminio + t.plastico + t.sinMaterial
+
 export function sumar(tramos: readonly Tramo[]): Totales {
   const t: Totales = {
     aluminio: 0,
     plastico: 0,
+    sinMaterial: 0,
     piezas: 0,
     marcha: 0,
     mantenimiento: 0,
@@ -61,6 +69,7 @@ export function sumar(tramos: readonly Tramo[]): Totales {
   for (const tramo of tramos) {
     t.aluminio += tramo.aluminio
     t.plastico += tramo.plastico
+    t.sinMaterial += tramo.sinMaterial
     t.marcha += tramo.marcha
     t.mantenimiento += tramo.mantenimiento
     t.paro += tramo.paro
@@ -70,7 +79,7 @@ export function sumar(tramos: readonly Tramo[]): Totales {
     t.ciclos += tramo.ciclos
     t.segundosCiclo += tramo.segundosCiclo
   }
-  t.piezas = t.aluminio + t.plastico
+  t.piezas = piezasDe(t)
   return t
 }
 
@@ -120,7 +129,7 @@ export function csvDeTramos(
       t.inicio,
       t.aluminio,
       t.plastico,
-      t.aluminio + t.plastico,
+      piezasDe(t),
       (t.marcha / 3600).toFixed(2),
       (t.mantenimiento / 3600).toFixed(2),
       (t.paro / 3600).toFixed(2),

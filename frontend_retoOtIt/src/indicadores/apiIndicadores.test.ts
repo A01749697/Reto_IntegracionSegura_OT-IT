@@ -12,6 +12,7 @@ const tramo = {
   inicio: '2026-11-24T06:00:00.000Z',
   aluminio: 3,
   plastico: 4,
+  sinMaterial: 0,
   marcha: 1800,
   mantenimiento: 0,
   paro: 60,

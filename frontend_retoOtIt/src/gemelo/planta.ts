@@ -292,16 +292,19 @@ const enDeposito = (planta: Planta) =>
 
 // En vivo, la garra real puede tomar piezas que el gemelo no vio llegar (las ponen a mano
 // o los pistones van desfasados). Antes de que la garra del gemelo baje, en el depósito
-// queda una pieza del material que tomó la real: la que ya estaba o una de lo alto del
-// almacén (la parte de la pila que no se ve).
-export function prepararDeposito(planta: Planta, tipo: Tipo) {
+// queda una pieza: la que ya estaba o una de lo alto del almacén (la parte de la pila que
+// no se ve). Es la misma pieza de la estación de marcado, así que su material es el que
+// dijo el S7-1516; el que vio la garra solo se usa si no se sabe. Regresa el material.
+export function prepararDeposito(planta: Planta, visto: Tipo): Tipo {
   const [ya] = enDeposito(planta)
+  const referencia = ya?.conocida ? ya : planta.ultimaSacada
+  const tipo = referencia?.conocida ? referencia.tipo : visto
   if (ya) {
     Object.assign(ya, { tipo, conocida: true })
-    return
+    return tipo
   }
   const pila = enAlmacen(planta)
-  if (pila.length === 0) return
+  if (pila.length === 0) return tipo
   const pieza = pila.reduce((a, b) => (b.fila > a.fila ? b : a))
   Object.assign(pieza, {
     estado: 'linea',
@@ -316,6 +319,7 @@ export function prepararDeposito(planta: Planta, tipo: Tipo) {
     vy: 0,
     giro: 0,
   })
+  return tipo
 }
 
 // En vivo, si la garra no trabaja, las piezas se apilan en el depósito; de más de

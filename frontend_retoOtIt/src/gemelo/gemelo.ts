@@ -241,7 +241,7 @@ export function avanzarGemelo(gemelo: Gemelo, segundos: number) {
       limpiarDeposito(planta)
       const [siguiente] = plc.garra.trabajos
       if (plc.garra.estado === 'REPOSO' && siguiente)
-        prepararDeposito(planta, siguiente.material)
+        siguiente.material = prepararDeposito(planta, siguiente.material)
     }
     avanzarPlc(plc, senales, planta.carriles, PASO_FIJO, !vivo)
     avanzarPlanta(planta, senales, PASO_FIJO)

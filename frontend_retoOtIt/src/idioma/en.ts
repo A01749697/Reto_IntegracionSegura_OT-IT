@@ -407,6 +407,7 @@ export const en: Diccionario<typeof es> = {
       titulo_hora: 'Output per hour',
       titulo_dia: 'Output per day',
       detalle: '{{tramo}}: {{total}} parts ({{al}} AL-4417, {{pl}} PA-2208)',
+      detalleTotal: '{{tramo}}: {{total}} parts',
     },
     disponibilidad: {
       titulo_hora: 'Availability per hour',
@@ -452,6 +453,7 @@ export const en: Diccionario<typeof es> = {
       tramo: 'Interval',
       aluminio: 'AL-4417',
       plastico: 'PA-2208',
+      sinMaterial: 'Not identified',
       piezas: 'Parts',
       disponibilidad: 'Availability',
       paros: 'Stops',
@@ -484,8 +486,18 @@ export const en: Diccionario<typeof es> = {
       'S7-300': 'Sorting station',
     },
     sinTiempo:
-      'This station only reports parts: its efficiency and stops cannot be measured.',
+      'Here one part is counted per cycle, with the material detected by the marking station. Its efficiency and stops cannot be measured.',
+    dia: {
+      titulo: 'Is today on target?',
+      cumple: "Yes, today's target was met",
+      riesgo: 'Almost there',
+      noCumple: 'Not there yet',
+      sinDato: 'No data for today',
+      piezas: '{{piezas}} of {{meta}} parts today',
+    },
+    faltan: '{{n}} to go',
     semana: {
+      diasCumplidos: 'Days that met the target: {{n}}',
       titulo: 'Was the week on target?',
       cumple: 'Yes, on target',
       riesgo: 'Almost: at risk',
