@@ -477,15 +477,11 @@ export const es = {
   },
   tablero: {
     titulo: 'Tablero de la celda',
-    vistas: { resumen: 'Resumen', detalle: 'Detalle' },
-    vista: 'Vista',
     estacion: 'Estación',
     estaciones: {
       'S7-1500': 'Estación de marcado',
       'S7-300': 'Estación clasificadora',
     },
-    sinTiempo:
-      'Aquí se cuenta una pieza por ciclo, con el material que detectó la estación de marcado. Su eficiencia y sus paros no se pueden medir.',
     dia: {
       titulo: '¿Se va cumpliendo el día?',
       cumple: 'Sí, la meta de hoy se cumplió',
@@ -504,6 +500,14 @@ export const es = {
       sinDato: 'Sin datos de la semana',
       piezas: '{{piezas}} de {{meta}} piezas en los últimos 7 días',
       enMeta: '{{n}} de {{total}} indicadores en meta',
+    },
+    mes: {
+      titulo: '¿Se cumplió el mes?',
+      cumple: 'Sí, se cumplió',
+      riesgo: 'Casi: quedó en riesgo',
+      noCumple: 'No se cumplió',
+      sinDato: 'Sin datos del mes',
+      piezas: '{{piezas}} de {{meta}} piezas en los últimos 30 días',
     },
     nivel: {
       cumple: 'Cumple',
@@ -536,17 +540,6 @@ export const es = {
     sinParos: 'Ninguno en el periodo',
     produciendo: 'Produciendo',
     detenida: 'Detenida',
-    prioridades: {
-      titulo: 'Prioridades',
-      paros: 'Reducir paros',
-      velocidad: 'Ganar velocidad',
-      informacion: 'Mantener la información al día',
-      impacto: 'Se perdieron {{n}} piezas',
-      impactoPesos: 'Se perdieron {{n}} piezas ({{pesos}})',
-      ultima: 'Última lectura: hace {{tiempo}}',
-      alDia: 'Está llegando en vivo',
-      sinLecturas: 'No ha llegado ninguna lectura',
-    },
     rango: 'Periodo',
     rangos: { '1h': 'Última hora', '8h': '8 horas', '24h': '24 horas' },
     actualizar: 'Actualizar',
@@ -1012,7 +1005,7 @@ export const es = {
         'Las tablas de cuentas y bitácora, solo para leer. Cada consulta queda anotada.',
       estado: 'Si el sistema funciona y los datos están llegando.',
       tablero:
-        'Si se cumplió el día o la semana, cuánto se produjo y qué conviene mejorar.',
+        'Si se cumplió el día, la semana o el mes, cuánto se produjo y qué conviene mejorar.',
       gemelo: 'La línea en 3D: en vivo o en simulación.',
       cuenta: 'Tus datos y el cambio de tu contraseña.',
     },

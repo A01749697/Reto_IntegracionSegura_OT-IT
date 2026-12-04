@@ -478,15 +478,11 @@ export const en: Diccionario<typeof es> = {
   },
   tablero: {
     titulo: 'Cell dashboard',
-    vistas: { resumen: 'Summary', detalle: 'Detail' },
-    vista: 'View',
     estacion: 'Station',
     estaciones: {
       'S7-1500': 'Marking station',
       'S7-300': 'Sorting station',
     },
-    sinTiempo:
-      'Here one part is counted per cycle, with the material detected by the marking station. Its efficiency and stops cannot be measured.',
     dia: {
       titulo: 'Is today on target?',
       cumple: "Yes, today's target was met",
@@ -505,6 +501,14 @@ export const en: Diccionario<typeof es> = {
       sinDato: 'No data for the week',
       piezas: '{{piezas}} of {{meta}} parts in the last 7 days',
       enMeta: '{{n}} of {{total}} indicators on target',
+    },
+    mes: {
+      titulo: 'Was the month on target?',
+      cumple: 'Yes, on target',
+      riesgo: 'Almost: at risk',
+      noCumple: 'Below target',
+      sinDato: 'No data for the month',
+      piezas: '{{piezas}} of {{meta}} parts in the last 30 days',
     },
     nivel: {
       cumple: 'On target',
@@ -537,17 +541,6 @@ export const en: Diccionario<typeof es> = {
     sinParos: 'None in the period',
     produciendo: 'Producing',
     detenida: 'Stopped',
-    prioridades: {
-      titulo: 'Priorities',
-      paros: 'Reduce stops',
-      velocidad: 'Gain speed',
-      informacion: 'Keep data up to date',
-      impacto: '{{n}} parts were lost',
-      impactoPesos: '{{n}} parts were lost ({{pesos}})',
-      ultima: 'Last reading: {{tiempo}} ago',
-      alDia: 'Arriving live',
-      sinLecturas: 'No readings have arrived',
-    },
     rango: 'Period',
     rangos: { '1h': 'Last hour', '8h': '8 hours', '24h': '24 hours' },
     actualizar: 'Refresh',
@@ -1012,7 +1005,7 @@ export const en: Diccionario<typeof es> = {
       datos: 'The accounts and log tables, read only. Every query is noted.',
       estado: 'Whether the system works and data is arriving.',
       tablero:
-        'Whether the day or week was on target, how much was produced and what to improve.',
+        'Whether the day, week or month was on target, how much was produced and what to improve.',
       gemelo: 'The line in 3D: live or simulated.',
       cuenta: 'Your details and changing your password.',
     },

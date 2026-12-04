@@ -1,7 +1,5 @@
-// Tablero de la celda, en dos vistas:
-//   - Resumen: ¿se cumplió el día o la semana? El veredicto, los cinco indicadores contra su meta, la
-//     producción por día, las piezas perdidas y las prioridades.
-//   - Detalle: lo mismo para hoy, 7 o 30 días, con la disponibilidad por tramo y las cuentas.
+// Tablero de la celda: si se cumplió el día, la semana o el mes, los indicadores contra su
+// meta, la producción y, de la estación de marcado, en qué se fue el tiempo.
 // Las metas están en metas.ts y las cuentas en kpis.ts.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +8,6 @@ import Segmentos from '../comun/Segmentos'
 import MarcoPanel from '../panel/MarcoPanel'
 import { duracion, region } from '../panel/tiempo'
 import type { ResultadoLecturas } from '../gemelo/apiLecturas'
-import { SEGUNDOS_ATRASO } from '../gemelo/enVivo'
 import type {
   Cubeta,
   EstacionIndicadores,
@@ -28,15 +25,9 @@ import {
   type Totales,
 } from '../indicadores/resumen'
 import { Ahora } from './Ahora'
-import {
-  calcularKpis,
-  perdidas,
-  type Estado,
-  type Kpi,
-  type Perdidas,
-} from './kpis'
+import { calcularKpis, perdidas, type Estado, type Kpi } from './kpis'
 import { leerLecturas, type Lecturas } from './lecturas'
-import { COSTO_POR_PIEZA, metaDePiezas, METAS } from './metas'
+import { metaDePiezas, METAS } from './metas'
 
 type Props = {
   obtener: (
@@ -51,11 +42,8 @@ type Props = {
   ahora?: () => Date
 }
 
-type VistaTablero = 'resumen' | 'detalle'
-const VISTAS: VistaTablero[] = ['resumen', 'detalle']
 const ESTACIONES: EstacionIndicadores[] = ['S7-1500', 'S7-300']
 const PERIODOS: Periodo[] = ['hoy', '7d', '30d']
-const PERIODOS_RESUMEN: Periodo[] = ['hoy', '7d']
 const SEGUNDOS_ENTRE_CONSULTAS = 60
 const ALTO_GRAFICA = 150
 
@@ -95,17 +83,14 @@ export default function PaginaTablero({
   ahora = () => new Date(),
 }: Props) {
   const { t } = useTranslation()
-  const [vista, setVista] = useState<VistaTablero>('resumen')
   const [estacion, setEstacion] = useState<EstacionIndicadores>('S7-1500')
-  const [periodoDetalle, setPeriodoDetalle] = useState<Periodo>('hoy')
-  const [periodoResumen, setPeriodoResumen] = useState<Periodo>('hoy')
+  const [periodo, setPeriodo] = useState<Periodo>('hoy')
   const [lecturas, setLecturas] = useState<Record<
     EstacionIndicadores,
     Lecturas
   > | null>(null)
   const [carga, setCarga] = useState<Carga>({ estado: 'cargando' })
   const [recarga, setRecarga] = useState(0)
-  const periodo = vista === 'resumen' ? periodoResumen : periodoDetalle
 
   useEffect(() => {
     let vigente = true
@@ -158,12 +143,6 @@ export default function PaginaTablero({
     }
   }
 
-  function cambiarVista(nueva: VistaTablero) {
-    if ((nueva === 'resumen' ? periodoResumen : periodoDetalle) !== periodo)
-      setCarga({ estado: 'cargando' })
-    setVista(nueva)
-  }
-
   function exportar() {
     if (!datos) return
     const contenido = csvDeTramos(datos.tramos, [
@@ -191,15 +170,6 @@ export default function PaginaTablero({
     <MarcoPanel titulo={t('tablero.titulo')}>
       <div className="flex flex-wrap items-center gap-3">
         <Segmentos
-          etiqueta={t('tablero.vista')}
-          opciones={VISTAS.map((valor) => ({
-            valor,
-            texto: t(`tablero.vistas.${valor}`),
-          }))}
-          valor={vista}
-          alCambiar={cambiarVista}
-        />
-        <Segmentos
           etiqueta={t('tablero.estacion')}
           opciones={ESTACIONES.map((valor) => ({
             valor,
@@ -210,17 +180,12 @@ export default function PaginaTablero({
         />
         <Segmentos
           etiqueta={t('indicadores.periodo')}
-          opciones={(vista === 'resumen' ? PERIODOS_RESUMEN : PERIODOS).map(
-            (valor) => ({
-              valor,
-              texto: t(`indicadores.periodos.${valor}`),
-            }),
-          )}
+          opciones={PERIODOS.map((valor) => ({
+            valor,
+            texto: t(`indicadores.periodos.${valor}`),
+          }))}
           valor={periodo}
-          alCambiar={cambiar(
-            periodo,
-            vista === 'resumen' ? setPeriodoResumen : setPeriodoDetalle,
-          )}
+          alCambiar={cambiar(periodo, setPeriodo)}
         />
         <button
           type="button"
@@ -229,16 +194,14 @@ export default function PaginaTablero({
         >
           {t('indicadores.actualizar')}
         </button>
-        {vista === 'detalle' && (
-          <button
-            type="button"
-            className={boton('contorno')}
-            onClick={exportar}
-            disabled={!datos}
-          >
-            {t('indicadores.descargar')}
-          </button>
-        )}
+        <button
+          type="button"
+          className={boton('contorno')}
+          onClick={exportar}
+          disabled={!datos}
+        >
+          {t('indicadores.descargar')}
+        </button>
         {actual && estacion === 'S7-1500' && (
           <div className="lg:ml-auto">
             <Ahora lecturas={actual} />
@@ -257,8 +220,7 @@ export default function PaginaTablero({
       )}
       {datos && (
         <Contenido
-          key={`${vista}-${estacion}-${datos.periodo}`}
-          vista={vista}
+          key={`${estacion}-${datos.periodo}`}
           datos={datos}
           atraso={actual?.atraso ?? null}
           estacion={estacion}
@@ -373,12 +335,10 @@ function TarjetaKpi({ kpi, orden }: { kpi: Kpi; orden: number }) {
 }
 
 function Contenido({
-  vista,
   datos,
   atraso,
   estacion,
 }: {
-  vista: VistaTablero
   datos: Datos
   atraso: number | null
   estacion: EstacionIndicadores
@@ -388,10 +348,13 @@ function Contenido({
   // solo la de marcado dice cuándo produce y cuándo está detenida
   const conTiempo = estacion === 'S7-1500'
   const total = sumar(datos.tramos)
+  // y sin eso, de la clasificadora solo se enseña lo que sí se sabe
   const kpis = calcularKpis(
     total,
     metaDePiezas(estacion, datos.periodo),
     atraso,
+  ).filter(
+    (k) => conTiempo || k.clave === 'produccion' || k.clave === 'informacion',
   )
   const perdida = perdidas(total)
   const etiquetas = datos.tramos.map((x) => etiquetaTramo(x.inicio, cubeta))
@@ -488,59 +451,48 @@ function Contenido({
           {t('indicadores.truncado')}
         </p>
       )}
-      {!conTiempo && (
-        <p className="text-[13px] text-suave">{t('tablero.sinTiempo')}</p>
-      )}
-      {vista === 'resumen' && (
-        <Veredicto
-          kpis={kpis}
-          periodo={datos.periodo}
-          diasCumplidos={cubeta === 'dia' ? diasCumplidos : null}
-        />
-      )}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+      <Veredicto
+        kpis={kpis}
+        periodo={datos.periodo}
+        diasCumplidos={cubeta === 'dia' ? diasCumplidos : null}
+      />
+      <div
+        className={`grid grid-cols-2 gap-3 ${conTiempo ? 'md:grid-cols-3 xl:grid-cols-5' : ''}`}
+      >
         {kpis.map((k, i) => (
           <TarjetaKpi key={k.clave} kpi={k} orden={i} />
         ))}
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
         {produccion}
-        {vista === 'resumen' ? (
-          <Tarjeta titulo={t('tablero.prioridades.titulo')}>
-            <Prioridades perdida={perdida} atraso={atraso} />
-          </Tarjeta>
-        ) : (
-          <Tarjeta titulo={t('indicadores.resumen')}>
-            <Resumen total={total} conTiempo={conTiempo} />
-          </Tarjeta>
-        )}
+        <Tarjeta titulo={t('indicadores.resumen')}>
+          <Resumen total={total} conTiempo={conTiempo} />
+        </Tarjeta>
         {conTiempo && (
           <>
-            {vista === 'detalle' && (
-              <Tarjeta
-                titulo={t(`indicadores.disponibilidad.titulo_${cubeta}`)}
-                className="lg:col-span-3"
-              >
-                <Linea
-                  alto={ALTO_GRAFICA}
-                  etiquetas={etiquetas}
-                  valores={datos.tramos.map((x) => disponibilidad(x))}
-                  maximo={100}
-                  arriba="100 %"
-                  descripciones={datos.tramos.map((x, i) => {
-                    const d = disponibilidad(x)
-                    return d === null
-                      ? t('tablero.sinDatosTramo', { tramo: etiquetas[i] })
-                      : t('indicadores.disponibilidad.detalle', {
-                          tramo: etiquetas[i],
-                          valor: numero(d, 1),
-                          marcha: horas(x.marcha),
-                          paro: horas(x.paro),
-                        })
-                  })}
-                />
-              </Tarjeta>
-            )}
+            <Tarjeta
+              titulo={t(`indicadores.disponibilidad.titulo_${cubeta}`)}
+              className="lg:col-span-3"
+            >
+              <Linea
+                alto={ALTO_GRAFICA}
+                etiquetas={etiquetas}
+                valores={datos.tramos.map((x) => disponibilidad(x))}
+                maximo={100}
+                arriba="100 %"
+                descripciones={datos.tramos.map((x, i) => {
+                  const d = disponibilidad(x)
+                  return d === null
+                    ? t('tablero.sinDatosTramo', { tramo: etiquetas[i] })
+                    : t('indicadores.disponibilidad.detalle', {
+                        tramo: etiquetas[i],
+                        valor: numero(d, 1),
+                        marcha: horas(x.marcha),
+                        paro: horas(x.paro),
+                      })
+                })}
+              />
+            </Tarjeta>
             <Tarjeta
               titulo={t('tablero.perdidasTitulo')}
               extra={
@@ -586,7 +538,9 @@ function Contenido({
   )
 }
 
-// La respuesta en un vistazo: si se cumplió el día o la semana y cuántos indicadores están en meta.
+const CUAL = { hoy: 'dia', '7d': 'semana', '30d': 'mes' } as const
+
+// La respuesta en un vistazo: si se cumplió el periodo y cuántos indicadores están en meta.
 function Veredicto({
   kpis,
   periodo,
@@ -599,7 +553,7 @@ function Veredicto({
   const { t } = useTranslation()
   const produccion = kpis[0]
   const faltan = Math.max(0, produccion.meta - (produccion.valor ?? 0))
-  const cual = periodo === 'hoy' ? 'dia' : 'semana'
+  const cual = CUAL[periodo]
   const medidos = kpis.filter((k) => k.estado !== 'sinDato')
   const enMeta = medidos.filter((k) => k.estado === 'cumple').length
   return (
@@ -633,7 +587,7 @@ function Veredicto({
           {t('tablero.semana.enMeta', { n: enMeta, total: medidos.length })}
         </p>
         <div aria-hidden="true" className="flex gap-1.5">
-          {kpis.map((k) => (
+          {medidos.map((k) => (
             <span
               key={k.clave}
               className={`h-2 w-9 rounded-full ${COLOR[k.estado].fondo}`}
@@ -642,65 +596,6 @@ function Veredicto({
         </div>
       </div>
     </section>
-  )
-}
-
-// Qué atacar primero: lo que más piezas cuesta; al final, que la información llegue.
-function Prioridades({
-  perdida,
-  atraso,
-}: {
-  perdida: Perdidas | null
-  atraso: number | null
-}) {
-  const { t } = useTranslation()
-  const impacto = (n: number) =>
-    COSTO_POR_PIEZA === null
-      ? t('tablero.prioridades.impacto', { n: numero(n) })
-      : t('tablero.prioridades.impactoPesos', {
-          n: numero(n),
-          pesos: (n * COSTO_POR_PIEZA).toLocaleString(region(), {
-            style: 'currency',
-            currency: 'MXN',
-            maximumFractionDigits: 0,
-          }),
-        })
-  const lista = [
-    ...(perdida
-      ? (['paros', 'velocidad'] as const)
-          .filter((clave) => perdida[clave] > 0)
-          .sort((a, b) => perdida[b] - perdida[a])
-          .map((clave) => ({ clave, texto: impacto(perdida[clave]) }))
-      : []),
-    {
-      clave: 'informacion' as const,
-      texto:
-        atraso === null
-          ? t('tablero.prioridades.sinLecturas')
-          : atraso <= SEGUNDOS_ATRASO
-            ? t('tablero.prioridades.alDia')
-            : t('tablero.prioridades.ultima', { tiempo: duracion(atraso) }),
-    },
-  ]
-  return (
-    <ol className="flex flex-col gap-3">
-      {lista.map(({ clave, texto }, i) => (
-        <li key={clave} className="flex gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-acento/15 text-[12px] font-bold text-acento"
-          >
-            {i + 1}
-          </span>
-          <div>
-            <p className="text-[13.5px] font-bold">
-              {t(`tablero.prioridades.${clave}`)}
-            </p>
-            <p className="text-[12.5px] text-suave">{texto}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
   )
 }
 
