@@ -733,9 +733,6 @@ export const es = {
     traza: {
       titulo: 'Seguimiento de piezas',
       vacia: 'Todavía no se marca ninguna pieza.',
-      verificada: 'Código correcto',
-      noCoincide: 'Código equivocado',
-      pendiente: 'Sin contar',
       sinMaterial: 'Material por confirmar',
       canaleta: 'Carril {{n}}',
       contenedor: 'Caja {{id}}',

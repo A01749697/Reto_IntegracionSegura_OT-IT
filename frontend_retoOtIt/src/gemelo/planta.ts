@@ -72,13 +72,12 @@ export type Pieza = {
   serie: number | null // número de serie que le grabó la marcadora
 }
 
-// Lo que se sabe de cada pieza marcada, para la trazabilidad: su serie, qué es, qué programa
-// la marcó, a qué canaleta fue y en qué contenedor quedó.
+// Lo que se sabe de cada pieza marcada, para la trazabilidad: su serie, qué es,
+// a qué canaleta fue y en qué contenedor quedó.
 export type Traza = {
   serie: number
   tipo: Tipo
   conocida: boolean
-  sello: Tipo
   carril: number | null // 1 a 4
   contenedor: number | null // consecutivo del contenedor de su número de parte
 }
@@ -596,7 +595,6 @@ function grabarSerie(planta: Planta, p: Pieza) {
     serie: p.serie,
     tipo: p.tipo,
     conocida: p.conocida,
-    sello: p.sello ?? p.tipo,
     carril: null,
     contenedor: null,
   })
